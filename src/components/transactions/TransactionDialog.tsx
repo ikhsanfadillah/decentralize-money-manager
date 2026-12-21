@@ -32,10 +32,6 @@ import {
   type SmartMagicInputActionState,
   type SmartMagicInputBarHandle,
 } from "../ai/SmartMagicInputBar";
-import {
-  ButtonSlideToConfirm,
-  type SlideConfirmResult,
-} from "../ui/ButtonSlideToConfirm";
 import { CurrencyInput } from "../ui/currency-input";
 import {
   Drawer,
@@ -94,6 +90,8 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
   const [txPendingDelete, setTxPendingDelete] =
     React.useState<TransactionView | null>(null);
   const [isDeleting, setIsDeleting] = React.useState(false);
+  const [isSaving, setIsSaving] = React.useState(false);
+  const isSavingRef = React.useRef(false);
   const activeAccounts = React.useMemo(
     () => accounts.filter((a) => a.merged_into_id === null),
     [accounts]
@@ -135,7 +133,6 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
     watch,
     reset,
     setValue,
-    formState: { isSubmitting },
   } = useForm<TxFormValues>({
     defaultValues: {
       mode: "EXPENSE",
@@ -288,7 +285,9 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
     }
   };
 
-  const handleSlideConfirm = async (): Promise<SlideConfirmResult> => {
+  const handleSaveTransaction = async (): Promise<void> => {
+    if (isSavingRef.current) return;
+
     const values = getValues();
 
     if (values.rawAmount === null || values.rawAmount <= 0) {
@@ -296,22 +295,39 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
         description: "Masukkan nominal uang lebih dari Rp 0.",
         variant: "error",
       });
-      return { ok: false, message: "Nominal harus > Rp 0" };
+      return;
     }
 
     if (!values.accountId) {
       pushToast("Akun asal wajib dipilih", { variant: "error" });
-      return { ok: false, message: "Rekening asal wajib dipilih" };
+      return;
     }
 
+    if (values.mode === "CROSS_BOOK_TRANSFER") {
+      if (!values.toBookId || !values.toBookAccountId) {
+        pushToast("Buku tujuan dan akun tujuan wajib dipilih", {
+          variant: "error",
+        });
+        return;
+      }
+    } else if (values.mode === "TRANSFER") {
+      if (!values.toAccountId || values.toAccountId === values.accountId) {
+        pushToast("Akun tujuan transfer harus berbeda dari akun asal", {
+          variant: "error",
+        });
+        return;
+      }
+    } else if (!values.categoryId) {
+      pushToast("Kategori wajib dipilih untuk Pemasukan/Pengeluaran", {
+        variant: "error",
+      });
+      return;
+    }
+
+    isSavingRef.current = true;
+    setIsSaving(true);
     try {
       if (values.mode === "CROSS_BOOK_TRANSFER") {
-        if (!values.toBookId || !values.toBookAccountId) {
-          pushToast("Buku tujuan dan akun tujuan wajib dipilih", {
-            variant: "error",
-          });
-          return { ok: false, message: "Pilih buku & rekening tujuan" };
-        }
         await onTransferBetweenBooks({
           from_book_id: bookId,
           from_account_id: values.accountId,
@@ -322,31 +338,17 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
           note: values.note.trim() || null,
         });
         pushToast("Transfer antar-buku berhasil dicatat", {
-          description:
-            "Saldo berhasil dipindahkan ke buku tujuan.",
+          description: "Saldo berhasil dipindahkan ke buku tujuan.",
           variant: "success",
         });
-        return { ok: true };
+        onClose();
+        return;
       }
 
       const signedAmount =
         values.mode === "EXPENSE"
           ? -Math.abs(values.rawAmount)
           : Math.abs(values.rawAmount);
-
-      if (values.mode === "TRANSFER") {
-        if (!values.toAccountId || values.toAccountId === values.accountId) {
-          pushToast("Akun tujuan transfer harus berbeda dari akun asal", {
-            variant: "error",
-          });
-          return { ok: false, message: "Rekening tujuan harus berbeda" };
-        }
-      } else if (!values.categoryId) {
-        pushToast("Kategori wajib dipilih untuk Pemasukan/Pengeluaran", {
-          variant: "error",
-        });
-        return { ok: false, message: "Kategori wajib dipilih" };
-      }
 
       if (editingTx) {
         await onUpdateTransaction({
@@ -385,7 +387,7 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
         );
       }
 
-      return { ok: true };
+      onClose();
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : "Gagal menyimpan transaksi";
@@ -393,7 +395,9 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
         description: msg,
         variant: "error",
       });
-      return { ok: false, message: "Gagal Menyimpan Transaksi" };
+    } finally {
+      isSavingRef.current = false;
+      setIsSaving(false);
     }
   };
 
@@ -429,9 +433,18 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
       >
         <DrawerContent className="p-0 data-[vaul-drawer-direction=bottom]:h-[92dvh] data-[vaul-drawer-direction=bottom]:max-h-[92dvh] data-[vaul-drawer-direction=bottom]:w-full data-[vaul-drawer-direction=bottom]:sm:mx-auto sm:max-w-xl">
           <form
-            onSubmit={(e) => e.preventDefault()}
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!editingTx && isAiModeOpen) return;
+              void handleSaveTransaction();
+            }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+              if (
+                e.key === "Enter" &&
+                e.target instanceof HTMLInputElement &&
+                ((!editingTx && isAiModeOpen) || isSaving)
+              ) {
                 e.preventDefault();
               }
             }}
@@ -705,7 +718,7 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
                         id="tx-account-select"
                         disabled={activeAccounts.length === 0}
                         {...register("accountId")}
-                        className="flex h-11 w-full rounded-xl bg-black/[0.03] dark:bg-white/[0.06] px-3.5 py-2 text-xs text-foreground shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+                        className="flex h-11 w-full rounded-xl bg-black/[0.03] dark:bg-white/[0.06] px-3.5 py-2 text-base text-foreground shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
                       >
                         {activeAccounts.length === 0 ? (
                           <option value="">-- Belum ada rekening aktif --</option>
@@ -736,7 +749,7 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
                           id="tx-to-account-select"
                           disabled={activeAccounts.length < 2}
                           {...register("toAccountId")}
-                          className="flex h-11 w-full rounded-xl border border-control-border bg-black/[0.03] dark:bg-white/[0.06] px-3.5 py-2 text-xs text-foreground shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+                          className="flex h-11 w-full rounded-xl border border-control-border bg-black/[0.03] dark:bg-white/[0.06] px-3.5 py-2 text-base text-foreground shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
                         >
                           <option value="">-- Pilih Tujuan --</option>
                           {activeAccounts.map((acc) => (
@@ -773,7 +786,7 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
                             }
                             setValue("categoryId", e.target.value);
                           }}
-                          className="flex h-11 w-full rounded-xl bg-black/[0.03] dark:bg-white/[0.06] px-3.5 py-2 text-xs text-foreground shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                          className="flex h-11 w-full rounded-xl bg-black/[0.03] dark:bg-white/[0.06] px-3.5 py-2 text-base text-foreground shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                         >
                           <option value="">-- Pilih Kategori --</option>
                           {filteredCategories.map((cat) => (
@@ -803,7 +816,7 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
                           id="tx-to-book-select"
                           disabled={booksQuery.isLoading || otherBooks.length === 0}
                           {...register("toBookId")}
-                          className="flex h-11 w-full rounded-xl bg-black/[0.03] dark:bg-white/[0.06] px-3.5 py-2 text-xs text-foreground shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+                          className="flex h-11 w-full rounded-xl bg-black/[0.03] dark:bg-white/[0.06] px-3.5 py-2 text-base text-foreground shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
                         >
                           <option value="">
                             {booksQuery.isLoading
@@ -846,7 +859,7 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
                           destBookAccounts.length === 0
                         }
                         {...register("toBookAccountId")}
-                        className="flex h-11 w-full rounded-xl bg-black/[0.03] dark:bg-white/[0.06] px-3.5 py-2 text-xs text-foreground shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+                        className="flex h-11 w-full rounded-xl bg-black/[0.03] dark:bg-white/[0.06] px-3.5 py-2 text-base text-foreground shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
                       >
                         <option value="">
                           {destBookAccountsQuery.isLoading
@@ -958,7 +971,7 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
             </AnimatePresence>
           </div>
 
-          {/* Footer: Primary CTA (Slide or Proses & Isi Otomatis) + Mode Toggle / Back */}
+          {/* Footer: Primary CTA (Simpan or Proses & Isi Otomatis) + Mode Toggle / Back */}
           <div className="flex items-center gap-2.5 border-t border-border/70 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 shrink-0">
             {!editingTx && (
               <motion.button
@@ -1065,25 +1078,31 @@ export const TransactionDialog: React.FC<TransactionDialogProps> = ({
                     )}
                   </motion.button>
                 ) : (
-                  <motion.div
-                    key="slide-to-confirm-wrapper"
+                  <motion.button
+                    key="manual-submit-btn"
+                    type="submit"
+                    data-testid="tx-submit-btn"
+                    disabled={isSaving}
                     initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
                     transition={{ duration: shouldReduceMotion ? 0.01 : 0.16 }}
+                    className="nav-touch-item flex h-12 w-full items-center justify-center gap-2 rounded-full bg-cta-surface px-4 text-xs font-bold text-cta-foreground hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:opacity-50 transition-colors"
                   >
-                    <ButtonSlideToConfirm
-                      key={isOpen ? `open-${editingTx?.id ?? "new"}` : "closed"}
-                      disabled={isSubmitting}
-                      label={
-                        editingTx
-                          ? "Geser untuk Simpan Perubahan"
-                          : "Geser untuk Simpan Transaksi"
-                      }
-                      onConfirm={handleSlideConfirm}
-                      onSuccessComplete={onClose}
-                    />
-                  </motion.div>
+                    {isSaving ? (
+                      <>
+                        <Loader2
+                          className={`h-4 w-4 shrink-0 ${shouldReduceMotion ? "" : "animate-spin"}`}
+                          aria-hidden="true"
+                        />
+                        <span>Menyimpan...</span>
+                      </>
+                    ) : (
+                      <span>
+                        {editingTx ? "Simpan Perubahan" : "Simpan Transaksi"}
+                      </span>
+                    )}
+                  </motion.button>
                 )}
               </AnimatePresence>
             </div>

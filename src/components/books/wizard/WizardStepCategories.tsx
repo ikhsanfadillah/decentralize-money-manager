@@ -171,7 +171,7 @@ export const WizardStepCategories: React.FC<WizardStepCategoriesProps> = ({
                 }}
                 placeholder={`Nama kategori ${section.kind === "EXPENSE" ? "pengeluaran" : "pemasukan"}...`}
                 aria-label={`Nama Kategori ${section.kind} Kustom`}
-                className="h-8 text-xs"
+                className="h-9 py-1"
                 autoFocus
               />
               <button

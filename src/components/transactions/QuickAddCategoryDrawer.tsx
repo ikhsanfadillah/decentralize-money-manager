@@ -184,7 +184,7 @@ export const QuickAddCategoryDrawer: React.FC<QuickAddCategoryDrawerProps> = ({
                       ? "Contoh: Gaji, Bonus, Freelance..."
                       : "Contoh: Belanja Bulanan, Kopi, Hiburan..."
                   }
-                  className="h-11 pr-11 text-xs"
+                  className="h-11 pr-11"
                 />
                 {name && !isSaving && (
                   <button

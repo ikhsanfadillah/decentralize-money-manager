@@ -215,7 +215,7 @@ export const WizardStepBudget: React.FC<WizardStepBudgetProps> = ({
                             onValueChange={(val) =>
                               onManualCategoryBudgetChange(cat.key, val)
                             }
-                            className="h-8 text-xs"
+                            className="h-9 py-1"
                           />
                         </div>
                       ) : (

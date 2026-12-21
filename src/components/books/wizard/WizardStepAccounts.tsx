@@ -131,7 +131,7 @@ export const WizardStepAccounts: React.FC<WizardStepAccountsProps> = ({
                 }}
                 placeholder={`Nama ${group.label} baru...`}
                 aria-label={`Nama ${group.label} Kustom`}
-                className="h-8 text-xs"
+                className="h-9 py-1"
                 autoFocus
               />
               <button

@@ -410,7 +410,7 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({
                 ? "Tambahkan catatan instruksi (opsional)..."
                 : "Tanya saldo, analisis pengeluaran, atau catat transaksi..."
             }
-            className="h-10 flex-1 min-w-0 rounded-full border border-border bg-black/[0.03] px-4 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary dark:bg-white/[0.06]"
+            className="h-10 flex-1 min-w-0 rounded-full border border-border bg-black/[0.03] px-4 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary dark:bg-white/[0.06]"
           />
 
           <button

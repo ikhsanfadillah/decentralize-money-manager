@@ -422,4 +422,132 @@ describe("TransactionDialog (Detail & Delete Action)", () => {
     expect(errorAlert).toHaveAttribute("role", "alert");
     expect(errorAlert).toHaveTextContent("Koneksi AI gagal");
   });
+
+  it("renders regular Simpan Transaksi button, blocks duplicate saves while pending, and closes on success", async () => {
+    let resolveAdd!: () => void;
+    const onAddTransaction = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveAdd = resolve;
+        })
+    );
+    const onClose = vi.fn();
+
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <TransactionDialog
+          isOpen={true}
+          onClose={onClose}
+          bookId={bookId}
+          accounts={mockAccounts}
+          categories={mockCategories}
+          editingTx={null}
+          onAddTransaction={onAddTransaction}
+          onUpdateTransaction={vi.fn().mockResolvedValue(undefined)}
+          onTransferBetweenBooks={vi.fn().mockResolvedValue(undefined)}
+        />
+      </QueryClientProvider>
+    );
+
+    const submitBtn = screen.getByRole("button", { name: "Simpan Transaksi" });
+    expect(submitBtn).toHaveAttribute("type", "submit");
+    expect(submitBtn).not.toBeDisabled();
+
+    // Fill nominal and category
+    fireEvent.change(screen.getByLabelText("Nominal Transaksi"), {
+      target: { value: "25000" },
+    });
+    fireEvent.change(screen.getByLabelText(/Kategori/i), {
+      target: { value: "cat-1" },
+    });
+
+    fireEvent.click(submitBtn);
+    await waitFor(() => {
+      expect(onAddTransaction).toHaveBeenCalledTimes(1);
+    });
+    expect(submitBtn).toBeDisabled();
+    expect(submitBtn).toHaveTextContent("Menyimpan...");
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Clicking or submitting again while in flight must not double-save
+    fireEvent.click(submitBtn);
+    fireEvent.submit(submitBtn.closest("form")!);
+    expect(onAddTransaction).toHaveBeenCalledTimes(1);
+
+    resolveAdd();
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("submits edit form via Simpan Perubahan button and supports Enter submit in manual mode", async () => {
+    const onUpdateTransaction = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <TransactionDialog
+          isOpen={true}
+          onClose={onClose}
+          bookId={bookId}
+          accounts={mockAccounts}
+          categories={mockCategories}
+          editingTx={mockTx}
+          onAddTransaction={vi.fn().mockResolvedValue(undefined)}
+          onUpdateTransaction={onUpdateTransaction}
+          onTransferBetweenBooks={vi.fn().mockResolvedValue(undefined)}
+        />
+      </QueryClientProvider>
+    );
+
+    const submitBtn = screen.getByRole("button", { name: "Simpan Perubahan" });
+    expect(submitBtn).toHaveAttribute("type", "submit");
+
+    fireEvent.change(screen.getByLabelText(/Catatan Singkat/i), {
+      target: { value: "Somai Bandung" },
+    });
+    fireEvent.submit(submitBtn.closest("form")!);
+
+    await waitFor(() => {
+      expect(onUpdateTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "tx-1",
+          note: "Somai Bandung",
+          amount: -7000,
+        })
+      );
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("stays open and shows validation error toast when clicking Simpan Transaksi with invalid amount", async () => {
+    const onAddTransaction = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <TransactionDialog
+          isOpen={true}
+          onClose={onClose}
+          bookId={bookId}
+          accounts={mockAccounts}
+          categories={mockCategories}
+          editingTx={null}
+          onAddTransaction={onAddTransaction}
+          onUpdateTransaction={vi.fn().mockResolvedValue(undefined)}
+          onTransferBetweenBooks={vi.fn().mockResolvedValue(undefined)}
+        />
+      </QueryClientProvider>
+    );
+
+    const submitBtn = screen.getByRole("button", { name: "Simpan Transaksi" });
+    expect(submitBtn).not.toBeDisabled();
+
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(onAddTransaction).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+  });
 });

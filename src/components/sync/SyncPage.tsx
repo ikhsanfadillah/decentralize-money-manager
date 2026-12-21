@@ -373,7 +373,7 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
                     type="text"
                     readOnly
                     value={activeInvite.invite_url || activeInvite.qr_json}
-                    className="h-9 flex-1 select-all rounded-xl border border-border bg-black/[0.04] px-3 py-1.5 font-mono text-[11px] text-foreground focus:outline-none dark:bg-white/[0.06]"
+                    className="h-9 flex-1 select-all rounded-xl border border-border bg-black/[0.04] px-3 py-1.5 font-mono text-base text-foreground focus:outline-none dark:bg-white/[0.06]"
                   />
                   <button
                     type="button"
@@ -647,7 +647,7 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
                       placeholder="Contoh: Mas Budi, Laptop Kasir Toko"
                       maxLength={64}
                       autoFocus
-                      className="flex h-10 w-full rounded-xl border border-border bg-black/[0.04] px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary dark:bg-white/[0.06]"
+                      className="flex h-10 w-full rounded-xl border border-border bg-black/[0.04] px-3 py-2 text-base text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary dark:bg-white/[0.06]"
                     />
                     <p className="mt-1.5 text-[10px] text-muted-foreground">
                       Nama ini hanya disimpan di perangkat ini untuk memudahkan Anda mengenali perangkat tersebut.

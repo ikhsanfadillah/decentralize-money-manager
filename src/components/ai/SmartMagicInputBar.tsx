@@ -467,7 +467,7 @@ export const SmartMagicInputBar = React.forwardRef<
               }}
               disabled={isParsing}
               placeholder="Contoh: Makan siang 45rb & kopi 22rb pakai GoPay..."
-              className="w-full resize-none rounded-xl border border-control-border bg-background/90 p-3 pr-12 text-xs leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+              className="w-full resize-none rounded-xl border border-control-border bg-background/90 p-3 pr-12 text-base leading-relaxed text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
             />
             {prompt && !isParsing && (
               <button

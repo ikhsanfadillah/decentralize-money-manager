@@ -211,7 +211,7 @@ export const BudgetDialog: React.FC<BudgetDialogProps> = ({
               <select
                 id="budget-category-select"
                 {...register("categorySelection")}
-                className="flex h-10 w-full rounded-xl border border-border bg-black/[0.03] dark:bg-white/[0.06] px-3.5 text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
+                className="flex h-10 w-full rounded-xl border border-border bg-black/[0.03] dark:bg-white/[0.06] px-3.5 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
               >
                 <option value="__ALL__">
                   Semua pengeluaran (Total Pengeluaran Bulanan)

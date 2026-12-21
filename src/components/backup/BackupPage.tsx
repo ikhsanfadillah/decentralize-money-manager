@@ -215,7 +215,7 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
                   ? "Contoh: C:\\backup\\buku-utama.fmm.enc"
                   : "Contoh: buku-utama.fmm.enc"
               }
-              className="font-mono text-xs"
+              className="font-mono"
             />
             <p className="mt-1.5 text-[10px] text-muted-foreground">
               {isDesktop ? (
@@ -246,7 +246,6 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
                 value={passphrase}
                 onChange={(e) => setPassphrase(e.target.value)}
                 placeholder="Min. 8 Karakter"
-                className="text-xs"
               />
             </div>
 
@@ -263,7 +262,6 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
                 value={confirmPassphrase}
                 onChange={(e) => setConfirmPassphrase(e.target.value)}
                 placeholder="Ulangi kata sandi"
-                className="text-xs"
               />
             </div>
           </div>
@@ -317,7 +315,6 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
                   onChange={(e) =>
                     setImportFile(e.target.files?.[0] ?? null)
                   }
-                  className="text-xs"
                 />
               </div>
 
@@ -334,7 +331,6 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
                   value={importPassphrase}
                   onChange={(e) => setImportPassphrase(e.target.value)}
                   placeholder="Masukkan kata sandi file"
-                  className="text-xs"
                 />
               </div>
             </div>

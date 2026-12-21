@@ -131,7 +131,7 @@ export const SettingsBookDrawers: React.FC<SettingsBookDrawersProps> = ({
                   placeholder="Contoh: Laptop Kerja, HP Budi"
                   maxLength={64}
                   autoFocus
-                  className="flex h-10 w-full rounded-xl border border-border bg-black/[0.04] px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary dark:bg-white/[0.06]"
+                  className="flex h-10 w-full rounded-xl border border-border bg-black/[0.04] px-3 py-2 text-base text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary dark:bg-white/[0.06]"
                 />
                 <p className="mt-1.5 text-[10px] text-muted-foreground">
                   ID teknis ({deviceId}) tetap unik dan tidak berubah.

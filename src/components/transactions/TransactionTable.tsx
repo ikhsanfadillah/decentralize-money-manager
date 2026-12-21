@@ -464,7 +464,7 @@ export const TransactionTable: React.FC<TransactionTableProps> = ({
                     offset: 0,
                   }))
                 }
-                className="h-9 pr-7 text-xs"
+                className="h-9 pr-7"
               />
               {filter.search && (
                 <button

@@ -811,7 +811,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                         value={manualInput}
                         onChange={(e) => setManualInput(e.target.value)}
                         placeholder="Tempel link undangan (https://.../#/invite?d=...) atau token kode undangan..."
-                        className="mt-1.5 w-full rounded-xl border border-border bg-black/[0.03] dark:bg-white/[0.06] p-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
+                        className="mt-1.5 w-full rounded-xl border border-border bg-black/[0.03] dark:bg-white/[0.06] p-3 font-mono text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
                       />
                     </div>
                     <button

@@ -281,7 +281,7 @@ export const AiByokConfigDrawer: React.FC = () => {
               onChange={(e) =>
                 setActiveProvider(e.target.value as AiProviderId)
               }
-              className="flex h-10 w-full rounded-xl border border-border bg-black/[0.03] px-3.5 py-2 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary dark:bg-white/[0.06]"
+              className="flex h-10 w-full rounded-xl border border-border bg-black/[0.03] px-3.5 py-2 text-base font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary dark:bg-white/[0.06]"
             >
               {(Object.keys(AI_PROVIDER_PRESETS) as AiProviderId[]).map(
                 (pid) => {
@@ -344,7 +344,7 @@ export const AiByokConfigDrawer: React.FC = () => {
                   })
                 }
                 placeholder={preset.apiKeyPlaceholder}
-                className="pr-10 font-mono text-xs"
+                className="pr-10 font-mono"
                 autoComplete="off"
               />
               <button
@@ -399,7 +399,7 @@ export const AiByokConfigDrawer: React.FC = () => {
                   model: e.target.value.replace(/^models\//, ""),
                 })
               }
-              className="flex h-10 w-full rounded-xl border border-border bg-black/[0.03] px-3.5 py-2 font-mono text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary disabled:opacity-60 dark:bg-white/[0.06]"
+              className="flex h-10 w-full rounded-xl border border-border bg-black/[0.03] px-3.5 py-2 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary disabled:opacity-60 dark:bg-white/[0.06]"
             >
               {modelOptions.map((m) => (
                 <option
@@ -462,7 +462,7 @@ export const AiByokConfigDrawer: React.FC = () => {
                 })
               }
               placeholder={preset.defaultBaseUrl}
-              className="font-mono text-xs"
+              className="font-mono"
             />
           </div>
 
