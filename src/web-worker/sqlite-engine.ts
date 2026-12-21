@@ -15,7 +15,6 @@ import {
   type BudgetRow,
   type CashFlowMonthItem,
   type CategoryView,
-  type InviteResponse,
   type MonthlyReportResponse,
   type PaginatedTransactions,
   type PeerInfo,
@@ -41,6 +40,8 @@ import {
   generateDeviceId,
   newUuidV7,
   nowIso8601,
+  randomHex,
+  systemNowMs,
   validateBookId,
 } from "../lib/web-core";
 import {
@@ -50,7 +51,6 @@ import {
   computeLocalFrontier,
   mergeRemoteOplog,
 } from "./crdt-merge";
-import { WebSyncEngine } from "./sync-engine";
 import {
   deleteAccountInDb,
   getAccountBalancesInDb,
@@ -71,6 +71,10 @@ import {
 } from "./sqlite/categories-repo";
 import {
   ensureSystemCategory,
+  loadClockFromDb,
+  saveClockToDb,
+  writeLocalBookMetaOp,
+  writeLocalDeviceProfileOp,
   type LocalOpBroadcastFn,
 } from "./sqlite/crdt-ops";
 import {
@@ -84,13 +88,20 @@ import {
   idbWriteFile,
 } from "./sqlite/sql-helpers";
 import {
+  dismissVaultMigrationPromptInDb,
   getDeviceIdentityInDb,
   getOrCreateBookKeyInDb,
   getSyncPeersInDb,
+  getUnsyncedOpsInDb,
+  getVaultSyncStateInDb,
+  markOpsSyncedInDb,
   recordPeerSeenInDb,
   setDeviceNameInDb,
   setPeerCustomAliasInDb,
   setPreferredHubInDb,
+  setVaultSyncEnabledInDb,
+  updateLastPulledSeqInDb,
+  type VaultSyncState,
 } from "./sqlite/sync-repo";
 import {
   addTransactionInDb,
@@ -107,26 +118,13 @@ export class WebSqliteEngine {
   private inMemoryFiles = new Map<string, Uint8Array>();
   private localNodeId: string = generateDeviceId() + generateDeviceId();
   private initPromise: Promise<void> | null = null;
-  private syncEngine: WebSyncEngine;
   public onLocalOpCreated?: (bookId: string, op: CrdtOp) => void;
 
   private readonly broadcastOp: LocalOpBroadcastFn = (bookId, op) => {
     this.onLocalOpCreated?.(bookId, op);
-    void this.syncEngine.broadcastLocalOp(bookId, op);
   };
 
-  constructor() {
-    this.syncEngine = new WebSyncEngine(this.localNodeId, {
-      getOrOpenBook: (bookId) => this.getOrOpenBook(bookId),
-      withBookWrite: (bookId, action) => this.withBookWrite(bookId, action),
-      getRegistryDb: () => this.registryDb,
-      initBookDb: (db, bookId, bookName, seedDefaults) =>
-        initBookDb(db, bookId, bookName, seedDefaults),
-      persistDatabaseFile: (virtualPath, db) =>
-        this.persistDatabaseFile(virtualPath, db),
-      bookVirtualPath: (validBookId) => this.bookVirtualPath(validBookId),
-    });
-  }
+  constructor() {}
 
   async init(): Promise<void> {
     if (this.initPromise) {
@@ -283,7 +281,11 @@ export class WebSqliteEngine {
     }));
   }
 
-  async createBook(name: string, kind: BookKind): Promise<BookMetadata> {
+  async createBook(
+    name: string,
+    kind: BookKind,
+    localOnly = false
+  ): Promise<BookMetadata> {
     await this.init();
     const trimmedName = name.trim();
     if (!trimmedName) {
@@ -305,7 +307,13 @@ export class WebSqliteEngine {
 
     const vPath = this.bookVirtualPath(bookId);
     const db = await this.openDatabaseFile(vPath);
-    initBookDb(db, bookId, trimmedName, true);
+    initBookDb(db, bookId, trimmedName, true, {
+      bookKind: trimmedKind,
+      vaultSyncEnabled: !localOnly,
+    });
+    if (!localOnly) {
+      getOrCreateBookKeyInDb(db);
+    }
     await this.persistDatabaseFile(vPath, db);
     this.bookPool.set(bookId, db);
 
@@ -330,11 +338,29 @@ export class WebSqliteEngine {
       );
     }
 
+    const existingKind =
+      (this.registryDb.selectValue("SELECT kind FROM books WHERE id = ?1", [
+        validId,
+      ]) as string | undefined) || "PERSONAL";
+
     await this.withBookWrite(validId, (db) => {
-      db.exec({
-        sql: `INSERT INTO meta (key, value) VALUES ('book_name', ?1)
-              ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-        bind: [trimmed],
+      db.transaction("IMMEDIATE", (tx) => {
+        const clock = loadClockFromDb(tx);
+        const hlc = clock.tick(systemNowMs()).toString();
+        const deviceId = clock.deviceId();
+        writeLocalBookMetaOp(
+          tx,
+          {
+            id: "book_meta",
+            name: trimmed,
+            kind: existingKind,
+            updated_hlc: hlc,
+          },
+          deviceId,
+          validId,
+          this.broadcastOp
+        );
+        saveClockToDb(tx, clock);
       });
     });
 
@@ -387,7 +413,6 @@ export class WebSqliteEngine {
     await this.init();
     const validId = validateBookId(bookId);
     await this.getOrOpenBook(validId);
-    void this.syncEngine.startTopicSyncForBook(validId);
 
     const row = this.registryDb.selectArray(
       "SELECT id, name, kind, created_at, last_opened_at FROM books WHERE id = ?1",
@@ -433,7 +458,8 @@ export class WebSqliteEngine {
   async importBookEncryptedBytes(
     encryptedBytes: Uint8Array,
     passphrase: string,
-    overrideKind?: BookKind
+    overrideKind?: BookKind,
+    asCopy = false
   ): Promise<BookMetadata> {
     await this.init();
     const sqliteBytes = await decryptBookSnapshotBytes(
@@ -444,6 +470,7 @@ export class WebSqliteEngine {
     const tempDb = new this.sqlite3.oo1.DB(":memory:", "c");
     let importedBookId: string;
     let importedBookName: string;
+    let importedBookKind: string;
     try {
       const pData = this.sqlite3.wasm.allocFromTypedArray(sqliteBytes);
       const flags =
@@ -465,9 +492,22 @@ export class WebSqliteEngine {
       const rawName = tempDb.selectValue(
         "SELECT value FROM meta WHERE key = 'book_name'"
       ) as string | undefined;
+      const rawKind = tempDb.selectValue(
+        "SELECT value FROM meta WHERE key = 'book_kind'"
+      ) as string | undefined;
 
-      importedBookId = rawId ? validateBookId(rawId) : newUuidV7();
-      importedBookName = (rawName && rawName.trim()) || "Buku Cadangan";
+      importedBookId = asCopy
+        ? newUuidV7()
+        : rawId
+          ? validateBookId(rawId)
+          : newUuidV7();
+      const baseName = (rawName && rawName.trim()) || "Buku Cadangan";
+      importedBookName = asCopy ? `${baseName} (Salinan)` : baseName;
+      importedBookKind = (
+        overrideKind?.trim() ||
+        rawKind?.trim() ||
+        "PERSONAL"
+      ).toUpperCase();
     } finally {
       tempDb.close();
     }
@@ -487,17 +527,67 @@ export class WebSqliteEngine {
     }
 
     const now = nowIso8601();
-    const kind = (overrideKind?.trim() || "PERSONAL").toUpperCase();
 
     this.registryDb.exec({
       sql: `INSERT INTO books (id, name, kind, created_at, last_opened_at)
             VALUES (?1, ?2, ?3, ?4, ?5)
             ON CONFLICT(id) DO UPDATE SET
                name = excluded.name,
+               kind = excluded.kind,
                last_opened_at = excluded.last_opened_at`,
-      bind: [importedBookId, importedBookName, kind, now, now],
+      bind: [importedBookId, importedBookName, importedBookKind, now, now],
     });
     await this.persistDatabaseFile("/registry.sqlite", this.registryDb);
+
+    // Post-import Sync Vault adjustments (Q14-A)
+    await this.withBookWrite(importedBookId, (db) => {
+      db.transaction("IMMEDIATE", (tx) => {
+        if (asCopy) {
+          tx.exec({
+            sql: `INSERT INTO meta (key, value) VALUES ('book_id', ?1)
+                  ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+            bind: [importedBookId],
+          });
+          tx.exec({
+            sql: `INSERT INTO meta (key, value) VALUES ('book_key', ?1)
+                  ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+            bind: [randomHex(32)],
+          });
+          tx.exec({
+            sql: `INSERT INTO meta (key, value) VALUES ('vault_sync_enabled', '0')
+                  ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+          });
+          tx.exec({
+            sql: `INSERT INTO meta (key, value) VALUES ('vault_migration_prompted', '1')
+                  ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+          });
+          tx.exec({
+            sql: `INSERT INTO meta (key, value) VALUES ('last_pulled_seq', '0')
+                  ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+          });
+          tx.exec("UPDATE crdt_oplog SET synced_to_vault = 0");
+
+          const clock = loadClockFromDb(tx);
+          writeLocalBookMetaOp(
+            tx,
+            {
+              id: "book_meta",
+              name: importedBookName,
+              kind: importedBookKind,
+              updated_hlc: clock.tick(systemNowMs()).toString(),
+            },
+            clock.deviceId()
+          );
+          saveClockToDb(tx, clock);
+        } else {
+          // Default auto-merge: reset cursor to 0 so Sync Vault pulls & merges any newer cloud Ops via HLC LWW
+          tx.exec({
+            sql: `INSERT INTO meta (key, value) VALUES ('last_pulled_seq', '0')
+                  ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+          });
+        }
+      });
+    });
 
     return this.openBook(importedBookId);
   }
@@ -787,38 +877,47 @@ export class WebSqliteEngine {
   }
 
   // ==========================================================================
-  // Sync Engine & Device Metadata
+  // Sync Vault & Device Metadata
   // ==========================================================================
 
   async getSyncStatus(bookId: string): Promise<SyncStatusPayload> {
     await this.init();
-    return this.syncEngine.getSyncStatus(bookId);
-  }
-
-  async createInvite(
-    bookId: string,
-    ttlSecs?: number
-  ): Promise<InviteResponse> {
-    await this.init();
-    return this.syncEngine.createInvite(bookId, ttlSecs);
-  }
-
-  async joinBookFromInvite(
-    inviteQr: string,
-    kind?: BookKind
-  ): Promise<BookMetadata> {
-    await this.init();
-    return this.syncEngine.joinBookFromInvite(inviteQr, kind);
+    const validId = validateBookId(bookId);
+    const db = await this.getOrOpenBook(validId);
+    const state = getVaultSyncStateInDb(db);
+    const peers = getSyncPeersInDb(db);
+    return {
+      book_id: validId,
+      state: "idle",
+      peers: peers.length,
+      last_synced_at: state.last_synced_at,
+    };
   }
 
   async listPeers(bookId: string): Promise<PeerInfo[]> {
     await this.init();
-    return this.syncEngine.listPeers(bookId);
+    const validId = validateBookId(bookId);
+    const db = await this.getOrOpenBook(validId);
+    return getSyncPeersInDb(db).map((p) => ({
+      node_id: p.node_id,
+      device_id: p.device_id,
+      last_seen_at: p.last_seen_at,
+      device_name: p.device_name,
+      custom_alias: p.custom_alias,
+      is_online: false,
+      is_preferred_hub: false,
+    }));
   }
 
   async getSyncTopology(bookId: string): Promise<SyncTopologyInfo> {
     await this.init();
-    return this.syncEngine.getSyncTopology(bookId);
+    const validId = validateBookId(bookId);
+    return {
+      book_id: validId,
+      local_node_id: this.localNodeId,
+      preferred_hub_node_id: null,
+      active_streams: 0,
+    };
   }
 
   async setPreferredHub(
@@ -829,17 +928,83 @@ export class WebSqliteEngine {
     await this.withBookWrite(validId, (db) => {
       setPreferredHubInDb(db, hubNodeId);
     });
-    return this.syncEngine.getSyncTopology(validId);
+    return this.getSyncTopology(validId);
   }
 
-  async triggerManualSync(bookId: string): Promise<void> {
-    await this.init();
-    return this.syncEngine.triggerManualSync(bookId);
+  async getVaultSyncState(bookId: string): Promise<VaultSyncState> {
+    const db = await this.getOrOpenBook(bookId);
+    return getVaultSyncStateInDb(db);
   }
 
-  async setAppForeground(isForeground: boolean): Promise<void> {
+  async setVaultSyncEnabled(
+    bookId: string,
+    enabled: boolean
+  ): Promise<VaultSyncState> {
+    return this.withBookWrite(bookId, (db, validId) =>
+      setVaultSyncEnabledInDb(db, enabled, validId, this.broadcastOp)
+    );
+  }
+
+  async dismissVaultMigrationPrompt(bookId: string): Promise<void> {
+    await this.withBookWrite(bookId, (db) => {
+      dismissVaultMigrationPromptInDb(db);
+    });
+  }
+
+  async getUnsyncedOps(bookId: string, limit = 200): Promise<CrdtOp[]> {
+    const db = await this.getOrOpenBook(bookId);
+    return getUnsyncedOpsInDb(db, limit);
+  }
+
+  async markOpsSynced(
+    bookId: string,
+    hlcTimestamps: string[],
+    latestSeq?: number
+  ): Promise<void> {
+    await this.withBookWrite(bookId, (db) => {
+      markOpsSyncedInDb(db, hlcTimestamps, latestSeq);
+    });
+  }
+
+  async applyVaultPulledOps(args: {
+    bookId: string;
+    ops: CrdtOp[];
+    latestSeq: number;
+  }): Promise<CrdtMergeReport> {
     await this.init();
-    return this.syncEngine.setAppForeground(isForeground);
+    const validId = validateBookId(args.bookId);
+    const ops = args.ops ?? [];
+    let report: CrdtMergeReport = { appliedCount: 0, tables: [] };
+
+    await this.withBookWrite(validId, (writeDb) => {
+      if (ops.length > 0) {
+        report = mergeRemoteOplog(writeDb, ops);
+      }
+      updateLastPulledSeqInDb(writeDb, args.latestSeq);
+    });
+
+    if (report.tables.includes("book_meta")) {
+      const db = await this.getOrOpenBook(validId);
+      const syncedName = db.selectValue(
+        "SELECT value FROM meta WHERE key = 'book_name'"
+      ) as string | undefined;
+      const syncedKind = db.selectValue(
+        "SELECT value FROM meta WHERE key = 'book_kind'"
+      ) as string | undefined;
+
+      if (syncedName && syncedName.trim()) {
+        this.registryDb.exec({
+          sql: `UPDATE books
+                SET name = ?1,
+                    kind = COALESCE(?2, kind)
+                WHERE id = ?3`,
+          bind: [syncedName.trim(), syncedKind?.trim() || null, validId],
+        });
+        await this.persistDatabaseFile("/registry.sqlite", this.registryDb);
+      }
+    }
+
+    return report;
   }
 
   async getOrCreateBookKey(bookId: string): Promise<string> {
@@ -850,6 +1015,7 @@ export class WebSqliteEngine {
   async getSyncMeta(bookId: string): Promise<{
     bookId: string;
     bookName: string;
+    bookKind: string;
     bookKey: string;
     localNodeId: string;
     preferredHubNodeId: string | null;
@@ -857,18 +1023,20 @@ export class WebSqliteEngine {
     await this.init();
     const validId = validateBookId(bookId);
     const registry = this.registryDb;
-    const bookName = registry.selectValue(
-      "SELECT name FROM books WHERE id = ?1",
+    const row = registry.selectArray(
+      "SELECT name, kind FROM books WHERE id = ?1",
       [validId]
-    ) as string | undefined;
+    );
 
-    if (!bookName) {
+    if (!row) {
       throw new TauriCommandError(
         "BOOK_NOT_FOUND",
         `Buku tidak ditemukan: ${validId}`
       );
     }
 
+    const bookName = String(row[0]);
+    const bookKind = String(row[1]);
     const bookKey = await this.getOrCreateBookKey(validId);
     const bookDb = await this.getOrOpenBook(validId);
     const prefHub = bookDb.selectValue(
@@ -878,6 +1046,7 @@ export class WebSqliteEngine {
     return {
       bookId: validId,
       bookName,
+      bookKind,
       bookKey,
       localNodeId: this.localNodeId,
       preferredHubNodeId: prefHub && prefHub.trim() !== "" ? prefHub : null,
@@ -909,14 +1078,57 @@ export class WebSqliteEngine {
 
     const vPath = this.bookVirtualPath(validId);
     const bookDb = await this.getOrOpenBook(validId);
-    initBookDb(bookDb, validId, bookName, false);
-    if (args.bookKey) {
-      bookDb.exec({
-        sql: `INSERT INTO meta (key, value) VALUES ('book_key', ?1)
+    initBookDb(bookDb, validId, bookName, false, {
+      bookKind,
+      vaultSyncEnabled: true,
+    });
+    bookDb.transaction("IMMEDIATE", (tx) => {
+      if (args.bookKey) {
+        tx.exec({
+          sql: `INSERT INTO meta (key, value) VALUES ('book_key', ?1)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+          bind: [args.bookKey.trim().toLowerCase()],
+        });
+      }
+      tx.exec({
+        sql: `INSERT INTO meta (key, value) VALUES ('vault_sync_enabled', '1')
               ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-        bind: [args.bookKey.trim()],
       });
-    }
+      tx.exec({
+        sql: `INSERT INTO meta (key, value) VALUES ('vault_migration_prompted', '1')
+              ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      });
+      tx.exec({
+        sql: `INSERT OR IGNORE INTO meta (key, value) VALUES ('last_pulled_seq', '0')`,
+      });
+
+      // Emit local device_profile Op so other Devices see this Device's name in reports & SyncPage
+      const clock = loadClockFromDb(tx);
+      const deviceId = clock.deviceId();
+      const hasDevProfile = Number(
+        tx.selectValue(
+          "SELECT COUNT(*) FROM crdt_oplog WHERE table_name = 'device_profile' AND row_id = ?1",
+          [deviceId]
+        ) ?? 0
+      );
+      if (hasDevProfile === 0) {
+        const deviceName =
+          (tx.selectValue("SELECT value FROM meta WHERE key = 'device_name'") as
+            | string
+            | undefined) || "Web Browser";
+        writeLocalDeviceProfileOp(
+          tx,
+          {
+            id: deviceId,
+            device_id: deviceId,
+            device_name: deviceName,
+            updated_hlc: clock.tick(systemNowMs()).toString(),
+          },
+          deviceId
+        );
+        saveClockToDb(tx, clock);
+      }
+    });
     await this.persistDatabaseFile(vPath, bookDb);
 
     return {
@@ -1025,7 +1237,7 @@ export class WebSqliteEngine {
     await this.init();
     const validId = validateBookId(bookId);
     await this.withBookWrite(validId, (writeDb) => {
-      setDeviceNameInDb(writeDb, deviceName);
+      setDeviceNameInDb(writeDb, deviceName, validId, this.broadcastOp);
     });
     return this.getDeviceIdentity(validId);
   }
@@ -1057,7 +1269,8 @@ export class WebSqliteEngine {
       case "create_book":
         return this.createBook(
           String(args.name ?? ""),
-          (args.kind as BookKind) ?? "PERSONAL"
+          (args.kind as BookKind) ?? "PERSONAL",
+          Boolean(args.localOnly ?? args.local_only ?? false)
         );
       case "rename_book":
         return this.renameBook(
@@ -1079,7 +1292,8 @@ export class WebSqliteEngine {
         return this.importBookEncryptedBytes(
           args.encryptedBytes as Uint8Array,
           String(args.passphrase ?? ""),
-          args.kind as BookKind | undefined
+          args.kind as BookKind | undefined,
+          Boolean(args.asCopy ?? args.as_copy ?? false)
         );
       case "list_accounts":
         return this.listAccounts(String(args.bookId ?? args.book_id ?? ""));
@@ -1168,16 +1382,6 @@ export class WebSqliteEngine {
         );
       case "get_sync_status":
         return this.getSyncStatus(String(args.bookId ?? args.book_id ?? ""));
-      case "create_invite":
-        return this.createInvite(
-          String(args.bookId ?? args.book_id ?? ""),
-          args.ttlSecs as number | undefined
-        );
-      case "join_book_from_invite":
-        return this.joinBookFromInvite(
-          String(args.inviteQr ?? args.invite_qr ?? ""),
-          args.kind as BookKind | undefined
-        );
       case "list_peers":
         return this.listPeers(String(args.bookId ?? args.book_id ?? ""));
       case "get_device_identity":
@@ -1200,14 +1404,36 @@ export class WebSqliteEngine {
           String(args.bookId ?? args.book_id ?? ""),
           (args.hubNodeId ?? args.hub_node_id ?? null) as string | null
         );
-      case "trigger_manual_sync":
-        return this.triggerManualSync(
+      case "get_vault_sync_state":
+        return this.getVaultSyncState(
           String(args.bookId ?? args.book_id ?? "")
         );
-      case "set_app_foreground":
-        return this.setAppForeground(
-          Boolean(args.isForeground ?? args.is_foreground)
+      case "set_vault_sync_enabled":
+        return this.setVaultSyncEnabled(
+          String(args.bookId ?? args.book_id ?? ""),
+          Boolean(args.enabled)
         );
+      case "dismiss_vault_migration_prompt":
+        return this.dismissVaultMigrationPrompt(
+          String(args.bookId ?? args.book_id ?? "")
+        );
+      case "get_unsynced_ops":
+        return this.getUnsyncedOps(
+          String(args.bookId ?? args.book_id ?? ""),
+          args.limit as number | undefined
+        );
+      case "mark_ops_synced":
+        return this.markOpsSynced(
+          String(args.bookId ?? args.book_id ?? ""),
+          (args.hlcTimestamps ?? args.hlc_timestamps ?? []) as string[],
+          args.latestSeq as number | undefined
+        );
+      case "apply_vault_pulled_ops":
+        return this.applyVaultPulledOps({
+          bookId: String(args.bookId ?? args.book_id ?? ""),
+          ops: (args.ops ?? []) as CrdtOp[],
+          latestSeq: Number(args.latestSeq ?? args.latest_seq ?? 0),
+        });
       case "get_sync_meta":
         return this.getSyncMeta(String(args.bookId ?? args.book_id ?? ""));
       case "sync_join_book":

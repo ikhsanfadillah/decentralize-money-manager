@@ -1,7 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { isTauriRuntime } from "./platform";
 import { callWebWorkerCommand } from "./web-api-adapter";
-import { getWebSyncEngine } from "./web-sync-engine";
+import {
+  getSyncVaultEngine,
+  type SyncVaultHealthInfo,
+} from "./sync-vault-engine";
+import type { VaultSyncState } from "../web-worker/sqlite/sync-repo";
 
 export interface AppErrorPayload {
   code: string;
@@ -226,7 +230,14 @@ export interface SyncStatusPayload {
   state: SyncState;
   peers: number;
   last_synced_at: string | null;
+  pending_ops?: number;
+  vault_enabled?: boolean;
+  needs_migration_prompt?: boolean;
+  error_code?: string | null;
+  error_message?: string | null;
 }
+
+export type { VaultSyncState, SyncVaultHealthInfo };
 
 export interface CrdtSyncedPayload {
   book_id: string;
@@ -276,9 +287,12 @@ export interface SyncTopologyInfo {
 export interface InviteResponse {
   qr_json: string;
   invite_url?: string;
+  pairing_code?: string;
   token?: string;
+  recovery_url?: string;
   expires_at: string;
   node_id: string;
+  is_permanent?: boolean;
 }
 
 export interface DailyCashFlowPoint {
@@ -399,23 +413,37 @@ export const tauriApi = {
   // Books
   listBooks: (): Promise<BookMetadata[]> => callCommand("list_books"),
 
-  createBook: (name: string, kind: BookKind): Promise<BookMetadata> =>
-    callCommand("create_book", { name, kind }),
+  createBook: (
+    name: string,
+    kind: BookKind,
+    options?: { localOnly?: boolean }
+  ): Promise<BookMetadata> =>
+    callCommand("create_book", {
+      name,
+      kind,
+      localOnly: options?.localOnly ?? false,
+    }),
 
   renameBook: (bookId: string, newName: string): Promise<BookMetadata> =>
     callCommand("rename_book", { bookId, newName }),
 
-  deleteBook: async (bookId: string): Promise<void> => {
-    await callCommand<void>("delete_book", { bookId });
+  deleteBook: async (
+    bookId: string,
+    options?: { purgeVault?: boolean }
+  ): Promise<void> => {
     if (!isTauriRuntime()) {
-      getWebSyncEngine().stopTopicSyncForBook(bookId);
+      getSyncVaultEngine().stopSyncForBook(bookId);
+      if (options?.purgeVault) {
+        await getSyncVaultEngine().purgeBookVault(bookId);
+      }
     }
+    await callCommand<void>("delete_book", { bookId });
   },
 
   openBook: async (bookId: string): Promise<BookMetadata> => {
     const meta = await callCommand<BookMetadata>("open_book", { bookId });
     if (!isTauriRuntime()) {
-      void getWebSyncEngine().startTopicSyncForBook(bookId);
+      void getSyncVaultEngine().startSyncForBook(bookId);
     }
     return meta;
   },
@@ -423,7 +451,7 @@ export const tauriApi = {
   closeBook: async (bookId: string): Promise<void> => {
     await callCommand<void>("close_book", { bookId });
     if (!isTauriRuntime()) {
-      getWebSyncEngine().stopTopicSyncForBook(bookId);
+      getSyncVaultEngine().stopSyncForBook(bookId);
     }
   },
 
@@ -441,12 +469,14 @@ export const tauriApi = {
   importBookEncryptedBytes: (
     encryptedBytes: Uint8Array,
     passphrase: string,
-    kind?: BookKind
+    kind?: BookKind,
+    asCopy = false
   ): Promise<BookMetadata> =>
     callCommand("import_book_encrypted_bytes", {
       encryptedBytes,
       passphrase,
       kind,
+      asCopy,
     }),
 
   // Accounts
@@ -554,37 +584,79 @@ export const tauriApi = {
   ): Promise<MonthlyReportResponse> =>
     callCommand("get_monthly_report", { bookId, month }),
 
-  // Sync
+  // Sync Vault (Web) & Native Sync (Tauri)
   getSyncStatus: (bookId: string): Promise<SyncStatusPayload> => {
     if (!isTauriRuntime()) {
-      return Promise.resolve(getWebSyncEngine().getSyncStatus(bookId));
+      return getSyncVaultEngine().getSyncStatus(bookId);
     }
     return callCommand("get_sync_status", { bookId });
   },
 
+  getVaultSyncState: (bookId: string): Promise<VaultSyncState> => {
+    if (isTauriRuntime()) {
+      return Promise.resolve({
+        enabled: true,
+        last_pulled_seq: 0,
+        last_synced_at: null,
+        pending_ops_count: 0,
+        needs_migration_prompt: false,
+      });
+    }
+    return callCommand("get_vault_sync_state", { bookId });
+  },
+
+  setVaultSyncEnabled: (
+    bookId: string,
+    enabled: boolean
+  ): Promise<VaultSyncState> => {
+    if (!isTauriRuntime()) {
+      return getSyncVaultEngine().setVaultSyncEnabled(bookId, enabled);
+    }
+    return Promise.resolve({
+      enabled,
+      last_pulled_seq: 0,
+      last_synced_at: null,
+      pending_ops_count: 0,
+      needs_migration_prompt: false,
+    });
+  },
+
+  dismissVaultMigrationPrompt: (bookId: string): Promise<void> => {
+    if (!isTauriRuntime()) {
+      return getSyncVaultEngine().dismissMigrationPrompt(bookId);
+    }
+    return Promise.resolve();
+  },
+
+  checkVaultHealth: (): Promise<SyncVaultHealthInfo> => {
+    if (!isTauriRuntime()) {
+      return getSyncVaultEngine().checkHealth();
+    }
+    return Promise.resolve({ ok: true, passcode_required: false });
+  },
+
   createInvite: (bookId: string, ttlSecs?: number): Promise<InviteResponse> => {
     if (!isTauriRuntime()) {
-      return getWebSyncEngine().createInvite(bookId, ttlSecs);
+      return getSyncVaultEngine().createSyncLink(bookId);
     }
     return callCommand("create_invite", { bookId, ttlSecs });
   },
+
+  resolvePairingCode: (codeOrUrl: string) =>
+    getSyncVaultEngine().resolvePairingCode(codeOrUrl),
 
   joinBookFromInvite: (
     inviteQr: string,
     kind?: BookKind
   ): Promise<BookMetadata> => {
     if (!isTauriRuntime()) {
-      return getWebSyncEngine().joinBookFromInvite(inviteQr, kind);
+      return getSyncVaultEngine().joinBookFromSyncLink(inviteQr, kind);
     }
     return callCommand("join_book_from_invite", { inviteQr, kind });
   },
 
-  listPeers: (bookId: string): Promise<PeerInfo[]> => {
-    if (!isTauriRuntime()) {
-      return getWebSyncEngine().listPeers(bookId);
-    }
-    return callCommand("list_peers", { bookId });
-  },
+  listPeers: (bookId: string): Promise<PeerInfo[]> =>
+    callCommand("list_peers", { bookId }),
 
   getDeviceIdentity: (bookId: string): Promise<DeviceIdentity> =>
     callCommand("get_device_identity", { bookId }),
@@ -599,34 +671,26 @@ export const tauriApi = {
   ): Promise<void> =>
     callCommand("set_peer_custom_alias", { bookId, nodeId, customAlias }),
 
-  getSyncTopology: (bookId: string): Promise<SyncTopologyInfo> => {
-    if (!isTauriRuntime()) {
-      return getWebSyncEngine().getSyncTopology(bookId);
-    }
-    return callCommand("get_sync_topology", { bookId });
-  },
+  getSyncTopology: (bookId: string): Promise<SyncTopologyInfo> =>
+    callCommand("get_sync_topology", { bookId }),
 
   setPreferredHub: async (
     bookId: string,
     hubNodeId: string | null
-  ): Promise<SyncTopologyInfo> => {
-    if (!isTauriRuntime()) {
-      await callCommand("set_preferred_hub", { bookId, hubNodeId });
-      return getWebSyncEngine().getSyncTopology(bookId);
-    }
-    return callCommand("set_preferred_hub", { bookId, hubNodeId });
-  },
+  ): Promise<SyncTopologyInfo> =>
+    callCommand("set_preferred_hub", { bookId, hubNodeId }),
 
   triggerManualSync: (bookId: string): Promise<void> => {
     if (!isTauriRuntime()) {
-      return getWebSyncEngine().triggerManualSync(bookId);
+      return getSyncVaultEngine().triggerManualSync(bookId);
     }
     return callCommand("trigger_manual_sync", { bookId });
   },
 
   setAppForeground: (isForeground: boolean): Promise<void> => {
     if (!isTauriRuntime()) {
-      return getWebSyncEngine().setAppForeground(isForeground);
+      getSyncVaultEngine().setAppForeground(isForeground);
+      return Promise.resolve();
     }
     return callCommand("set_app_foreground", { isForeground });
   },

@@ -106,8 +106,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
   });
 
   const deleteBookMutation = useMutation({
-    mutationFn: () => tauriApi.deleteBook(bookId),
-    onSuccess: async () => {
+    mutationFn: (purgeVault: boolean) =>
+      purgeVault
+        ? tauriApi.deleteBook(bookId, { purgeVault: true })
+        : tauriApi.deleteBook(bookId),
+    onSuccess: async (_data, purgeVault) => {
       setIsDeleteBookConfirmOpen(false);
       await queryClient.cancelQueries({
         queryKey: bookQueryKeys.bookRoot(bookId),
@@ -119,9 +122,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
         queryKey: bookQueryKeys.allBooks,
         exact: true,
       });
-      pushToast("Buku berhasil dihapus dari perangkat ini", {
-        variant: "info",
-      });
+      pushToast(
+        purgeVault
+          ? "Book dihapus dari perangkat ini dan Sync Vault"
+          : "Buku berhasil dihapus dari perangkat ini",
+        {
+          variant: "info",
+        }
+      );
       void navigate({ to: "/" });
     },
   });
@@ -197,6 +205,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
   };
 
   const syncBadgeMeta = React.useMemo(() => {
+    if (syncStatus.vault_enabled === false) {
+      return { dotClass: "bg-zinc-400", label: "Lokal" };
+    }
     switch (syncStatus.state) {
       case "syncing":
         return { dotClass: "bg-primary animate-pulse", label: "Sync" };
@@ -209,19 +220,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
         return { dotClass: "bg-rose-400", label: "Kendala" };
       case "idle":
       default:
-        if (syncStatus.peers > 0) {
+        if ((syncStatus.pending_ops ?? 0) > 0) {
           return {
-            dotClass: "bg-emerald-400",
-            label: `${syncStatus.peers} Peer`,
+            dotClass: "bg-amber-400",
+            label: `${syncStatus.pending_ops} Pending`,
           };
         }
-        return { dotClass: "bg-emerald-400", label: "Lokal" };
+        return { dotClass: "bg-emerald-400", label: "Sync Vault" };
     }
   }, [syncStatus]);
 
-  const handleConfirmDeleteBook = async () => {
+  const handleConfirmDeleteBook = async (purgeVault: boolean) => {
     try {
-      await deleteBookMutation.mutateAsync();
+      await deleteBookMutation.mutateAsync(purgeVault);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal menghapus buku";
       pushToast("Gagal menghapus buku", {

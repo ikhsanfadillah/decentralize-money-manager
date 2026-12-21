@@ -1,7 +1,6 @@
 import { TauriCommandError } from "./tauri-api";
-import { buildSignalingRoomUrl, getWebRtcConfig } from "./webrtc-config";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const APP_NAMESPACE_BYTES = new Uint8Array([
   0x6d, 0x6f, 0x6e, 0x65, 0x79, 0x2d, 0x6d, 0x67, 0x72, 0x2d, 0x76, 0x31, 0x2d,
@@ -659,6 +658,8 @@ export interface InviteTokenPayload {
   book_id: string;
   book_name: string;
   book_key: string;
+  book_kind?: string;
+  is_permanent?: boolean;
   inviter_node_addr: {
     node_id: string;
     relay_url: string | null;
@@ -668,72 +669,48 @@ export interface InviteTokenPayload {
 }
 
 /**
- * Compact Invite Token Payload (Format v2).
- * Drastically reduces QR code payload density by:
- * - using 1-character field names (b: book_id, n: book_name, k: book_key, r: room_id, e: expires_at, i: node_id, u: custom_relay)
- * - eliminating redundant protocol overhead (direct_addrs)
- * - converting ISO timestamp to Unix epoch seconds
- * - storing only the roomId when using default signaling server
+ * Permanent Sync Link Payload (Format v3) for Sync Vault.
+ * Carried strictly in the URL fragment (`#/invite?d=...`) so book_key never reaches server logs.
+ */
+export interface SyncLinkTokenPayload {
+  v: 3;
+  b: string; // book_id
+  n: string; // book_name
+  k: string; // book_key (64-char hex)
+  t?: string; // book_kind (PERSONAL | BUSINESS | OFFICE | OTHER)
+}
+
+/**
+ * Legacy Compact Invite Token Payload (Format v2).
  */
 export interface CompactInviteTokenPayload {
   v: 2;
   b: string; // book_id
   n: string; // book_name
   k: string; // book_key
-  r: string; // room_id (e.g. "inv-c80c29f44b248eb3")
+  r: string; // room_id
   e: number; // expires_at (epoch seconds)
-  i?: string; // inviter node_id (optional)
-  u?: string; // custom relay_url (only when not using default signaling)
+  i?: string; // inviter node_id
+  u?: string; // custom relay_url
 }
 
-/**
- * Converts a full InviteTokenPayload into a compact v2 representation.
- */
-export function toCompactInvitePayload(
-  payload: InviteTokenPayload,
-  defaultSignalingUrl?: string
-): CompactInviteTokenPayload {
-  const expiresAtEpoch = Math.floor(new Date(payload.expires_at).getTime() / 1000);
-  const relayUrl = payload.inviter_node_addr?.relay_url || "";
-
-  // Extract roomId from /ws/invite/<roomId> if present
-  const roomMatch = relayUrl.match(/\/ws\/invite\/([^/?#]+)/i);
-  const roomId = roomMatch ? decodeURIComponent(roomMatch[1]) : "";
-
-  // Determine if relayUrl uses custom (non-default) signaling
-  const signalingBase = (defaultSignalingUrl || getWebRtcConfig().signalingUrl)
-    .trim()
-    .replace(/\/+$/, "");
-  const defaultExpectedUrl = roomId
-    ? buildSignalingRoomUrl(signalingBase, "invite", roomId)
-    : "";
-
-  const isCustomRelay = Boolean(
-    relayUrl && roomId && relayUrl.toLowerCase() !== defaultExpectedUrl.toLowerCase()
-  );
-
-  const compact: CompactInviteTokenPayload = {
-    v: 2,
-    b: payload.book_id,
-    n: payload.book_name,
-    k: payload.book_key,
-    r: roomId || relayUrl,
-    e: expiresAtEpoch,
+export function toSyncLinkPayload(args: {
+  bookId: string;
+  bookName: string;
+  bookKey: string;
+  bookKind?: string;
+}): SyncLinkTokenPayload {
+  return {
+    v: 3,
+    b: validateBookId(args.bookId),
+    n: args.bookName.trim() || "Buku Keuangan",
+    k: args.bookKey.trim().toLowerCase(),
+    t: args.bookKind ? args.bookKind.trim().toUpperCase() : "PERSONAL",
   };
-
-  if (payload.inviter_node_addr?.node_id) {
-    compact.i = payload.inviter_node_addr.node_id;
-  }
-  if (isCustomRelay || (!roomId && relayUrl)) {
-    compact.u = relayUrl;
-  }
-
-  return compact;
 }
 
 /**
- * Returns the current application base URL dynamically (e.g. http://localhost:1420/ or https://money-manager.decentsoft.workers.dev/)
- * prioritizing runtime window location, then import.meta.env.VITE_APP_URL, then fallback.
+ * Returns the current application base URL dynamically (e.g. http://localhost:1420/ or https://money-manager.workers.dev/)
  */
 export function getAppBaseUrl(): string {
   if (typeof window !== "undefined" && window.location) {
@@ -749,15 +726,19 @@ export function getAppBaseUrl(): string {
 }
 
 /**
- * Encodes an invite payload into a compact, URL-safe Base64URL string.
- * Supports both legacy InviteTokenPayload (v1) and compact format (v2).
+ * Encodes a Sync Link payload into a compact, URL-safe Base64URL string.
  */
 export function encodeInviteToken(
-  payload: InviteTokenPayload | CompactInviteTokenPayload
+  payload: InviteTokenPayload | CompactInviteTokenPayload | SyncLinkTokenPayload
 ): string {
   let target: object = payload;
-  if ("book_id" in payload && payload.v === 2) {
-    target = toCompactInvitePayload(payload);
+  if ("book_id" in payload && payload.v === 3) {
+    target = toSyncLinkPayload({
+      bookId: payload.book_id,
+      bookName: payload.book_name,
+      bookKey: payload.book_key,
+      bookKind: payload.book_kind,
+    });
   }
   const json = JSON.stringify(target);
   const bytes = new TextEncoder().encode(json);
@@ -772,18 +753,18 @@ export function encodeInviteToken(
 }
 
 /**
- * Decodes an invite from either:
- * 1. A full URL (e.g. `https://domain.com/#/invite?d=...` or `http://localhost:1420/#/invite?d=...`)
+ * Decodes a Sync Link or legacy invite token from:
+ * 1. A full URL (`https://domain.com/#/invite?d=...`)
  * 2. A raw base64url token string
- * 3. A legacy raw JSON string (`{"v":1,"book_id":...}` or `{"v":2,"b":...}`)
+ * 3. A raw JSON string (`v: 3` Sync Link or legacy `v: 1` / `v: 2`)
  */
 export function decodeInviteToken(tokenOrUrlOrJson: string): InviteTokenPayload {
   let cleaned = tokenOrUrlOrJson.trim();
   if (!cleaned) {
-    throw new TauriCommandError("INVITE_INVALID", "Kode undangan tidak boleh kosong");
+    throw new TauriCommandError("INVITE_INVALID", "Sync Link tidak boleh kosong");
   }
 
-  // Check if it's a URL containing ?d= or #/invite?d=
+  // Extract ?d=... from URL fragment or query
   if (cleaned.includes("d=")) {
     try {
       const hashPart = cleaned.includes("#") ? cleaned.split("#")[1] : cleaned;
@@ -806,50 +787,54 @@ export function decodeInviteToken(tokenOrUrlOrJson: string): InviteTokenPayload 
     }
     const anyObj = rawObj as Record<string, unknown>;
 
-    // Handle Format v2 (Compact)
+    // Handle Format v3 (Permanent Sync Vault Link)
+    if (anyObj.v === 3 && (anyObj.b || anyObj.book_id) && (anyObj.k || anyObj.book_key)) {
+      const bookId = validateBookId(String(anyObj.b || anyObj.book_id));
+      const bookName = String(anyObj.n || anyObj.book_name || "Buku Keuangan").trim();
+      const bookKey = String(anyObj.k || anyObj.book_key).trim().toLowerCase();
+      const bookKind = String(anyObj.t || anyObj.book_kind || "PERSONAL").toUpperCase();
+
+      return {
+        v: 3,
+        book_id: bookId,
+        book_name: bookName,
+        book_key: bookKey,
+        book_kind: bookKind,
+        is_permanent: true,
+        inviter_node_addr: {
+          node_id: "",
+          relay_url: null,
+          direct_addrs: ["sync-vault:v1"],
+        },
+        expires_at: "9999-12-31T23:59:59.000Z",
+      };
+    }
+
+    // Handle Legacy Format v2 (Compact)
     if (anyObj.v === 2 && (anyObj.b || anyObj.book_id) && (anyObj.n || anyObj.book_name)) {
-      const bookId = String(anyObj.b || anyObj.book_id);
+      const bookId = validateBookId(String(anyObj.b || anyObj.book_id));
       const bookName = String(anyObj.n || anyObj.book_name);
-      const bookKey = String(anyObj.k || anyObj.book_key || "");
-      const roomId = String(anyObj.r || "");
-      const expiresEpoch = typeof anyObj.e === "number" ? anyObj.e : null;
-      const expiresAt = expiresEpoch
-        ? new Date(expiresEpoch * 1000).toISOString()
-        : String(anyObj.expires_at || new Date(Date.now() + 600000).toISOString());
-
-      let relayUrl = anyObj.u ? String(anyObj.u) : null;
-      if (!relayUrl && roomId) {
-        if (
-          roomId.startsWith("ws://") ||
-          roomId.startsWith("wss://") ||
-          roomId.startsWith("http://") ||
-          roomId.startsWith("https://")
-        ) {
-          relayUrl = roomId;
-        } else {
-          const cfg = getWebRtcConfig();
-          relayUrl = buildSignalingRoomUrl(cfg.signalingUrl, "invite", roomId);
-        }
-      }
-
+      const bookKey = String(anyObj.k || anyObj.book_key || "").trim().toLowerCase();
       const inviterAddr = (anyObj.inviter_node_addr as Record<string, unknown> | undefined) || {};
       const nodeId = String(anyObj.i || inviterAddr.node_id || anyObj.node_id || "");
 
       return {
-        v: 1, // Normalized payload version
+        v: 3,
         book_id: bookId,
         book_name: bookName,
         book_key: bookKey,
+        book_kind: "PERSONAL",
+        is_permanent: true,
         inviter_node_addr: {
           node_id: nodeId,
-          relay_url: relayUrl || (inviterAddr.relay_url as string | null) || null,
-          direct_addrs: ["webrtc:v1"],
+          relay_url: null,
+          direct_addrs: ["sync-vault:v1"],
         },
-        expires_at: expiresAt,
+        expires_at: "9999-12-31T23:59:59.000Z",
       };
     }
 
-    // Handle Format v1 (Legacy)
+    // Handle Legacy Format v1 (preserve original fields & expiry for Tauri/legacy compatibility)
     if (anyObj.v === 1 && anyObj.book_id && anyObj.book_name) {
       return anyObj as unknown as InviteTokenPayload;
     }
@@ -857,17 +842,15 @@ export function decodeInviteToken(tokenOrUrlOrJson: string): InviteTokenPayload 
     throw new Error("Payload missing required fields or unsupported version");
   };
 
-  // Check if it's a raw JSON string
   if (cleaned.startsWith("{") && cleaned.endsWith("}")) {
     try {
       const parsed = JSON.parse(cleaned);
       return parseAndNormalize(parsed);
     } catch {
-      throw new TauriCommandError("INVITE_INVALID", "Format JSON undangan tidak valid");
+      throw new TauriCommandError("INVITE_INVALID", "Format JSON Sync Link tidak valid");
     }
   }
 
-  // Decode base64url
   try {
     let b64 = cleaned.replace(/-/g, "+").replace(/_/g, "/");
     while (b64.length % 4 !== 0) {
@@ -882,15 +865,17 @@ export function decodeInviteToken(tokenOrUrlOrJson: string): InviteTokenPayload 
     const parsed = JSON.parse(json);
     return parseAndNormalize(parsed);
   } catch {
-    throw new TauriCommandError("INVITE_INVALID", "Format kode atau link undangan tidak valid");
+    throw new TauriCommandError("INVITE_INVALID", "Format kode atau Sync Link tidak valid");
   }
 }
 
 /**
- * Builds the full shareable invite URL (e.g. `https://<domain>/#/invite?d=<token>`).
+ * Builds the full shareable Sync Link URL (`https://<domain>/#/invite?d=<token>`).
+ * Because HashRouter puts `#/invite?d=...` inside the URL fragment, the Book Key
+ * is never sent in HTTP requests or server logs.
  */
 export function buildInviteShareUrl(
-  payload: InviteTokenPayload | CompactInviteTokenPayload,
+  payload: InviteTokenPayload | CompactInviteTokenPayload | SyncLinkTokenPayload,
   customBaseUrl?: string
 ): string {
   const token = encodeInviteToken(payload);

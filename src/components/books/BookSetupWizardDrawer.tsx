@@ -68,6 +68,7 @@ export const BookSetupWizardDrawer: React.FC<BookSetupWizardDrawerProps> = ({
 }) => {
   const [step, setStep] = React.useState<WizardStep>(1);
   const [bookName, setBookName] = React.useState("");
+  const [localOnly, setLocalOnly] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const pendingCreatedBookRef = React.useRef<BookMetadata | null>(null);
 
@@ -122,6 +123,7 @@ export const BookSetupWizardDrawer: React.FC<BookSetupWizardDrawerProps> = ({
   const resetWizardState = React.useCallback(() => {
     setStep(1);
     setBookName("");
+    setLocalOnly(false);
     setIsSubmitting(false);
     setAccountOptions(PRESET_ACCOUNT_OPTIONS);
     setSelectedAccountKeys(
@@ -371,10 +373,11 @@ export const BookSetupWizardDrawer: React.FC<BookSetupWizardDrawerProps> = ({
 
     setIsSubmitting(true);
     try {
-      const createdBook = await tauriApi.createBook(
-        trimmedBookName,
-        "PERSONAL"
-      );
+      const createdBook = localOnly
+        ? await tauriApi.createBook(trimmedBookName, "PERSONAL", {
+            localOnly: true,
+          })
+        : await tauriApi.createBook(trimmedBookName, "PERSONAL");
 
       if (maxSeededStep >= 2) {
         const hasDefaultCashSelected = selectedAccounts.some(
@@ -607,6 +610,8 @@ export const BookSetupWizardDrawer: React.FC<BookSetupWizardDrawerProps> = ({
                 bookName={bookName}
                 onBookNameChange={setBookName}
                 onEnterNext={handleNextStep}
+                localOnly={localOnly}
+                onLocalOnlyChange={setLocalOnly}
               />
             )}
 

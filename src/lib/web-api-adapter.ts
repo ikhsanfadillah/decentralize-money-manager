@@ -5,8 +5,7 @@ import type {
   WorkerRequestMessage,
   WorkerResponseMessage,
 } from "../web-worker/db.worker";
-import type { CrdtOp } from "../web-worker/crdt-merge";
-import { getWebSyncEngine } from "./web-sync-engine";
+import { getSyncVaultEngine } from "./sync-vault-engine";
 
 interface PendingRequest {
   resolve: (value: unknown) => void;
@@ -46,7 +45,7 @@ function getOrCreateWorker(): Worker | null {
     w.onmessage = (event: MessageEvent<WorkerMessageToMain>) => {
       const data = event.data;
       if ("type" in data && data.type === "crdt_op_created") {
-        void getWebSyncEngine().broadcastLocalOp(data.bookId, data.op as CrdtOp);
+        getSyncVaultEngine().notifyLocalOpCreated(data.bookId);
         return;
       }
 
@@ -95,8 +94,8 @@ async function dispatchFallback(
     fallbackEnginePromise = import("../web-worker/sqlite-engine").then(
       async (m) => {
         const eng = new m.WebSqliteEngine();
-        eng.onLocalOpCreated = (bookId, op) => {
-          void getWebSyncEngine().broadcastLocalOp(bookId, op);
+        eng.onLocalOpCreated = (bookId) => {
+          getSyncVaultEngine().notifyLocalOpCreated(bookId);
         };
         await eng.init();
         return eng;

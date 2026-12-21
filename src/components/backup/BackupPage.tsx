@@ -32,6 +32,7 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
   // Web mode import state
   const [importFile, setImportFile] = React.useState<File | null>(null);
   const [importPassphrase, setImportPassphrase] = React.useState("");
+  const [importAsCopy, setImportAsCopy] = React.useState(false);
 
   const exportBackupMutation = useMutation({
     mutationFn: () =>
@@ -62,12 +63,15 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
       const buffer = await importFile.arrayBuffer();
       return tauriApi.importBookEncryptedBytes(
         new Uint8Array(buffer),
-        importPassphrase
+        importPassphrase,
+        undefined,
+        importAsCopy
       );
     },
     onSuccess: (restoredBook) => {
       setImportFile(null);
       setImportPassphrase("");
+      setImportAsCopy(false);
       void queryClient.invalidateQueries({ queryKey: bookQueryKeys.allBooks });
       void queryClient.invalidateQueries({
         queryKey: bookQueryKeys.bookRoot(restoredBook.id),
@@ -150,7 +154,7 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
             className="nav-touch-item inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-black/[0.04] px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted dark:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
           >
             <RefreshCw className="h-3.5 w-3.5 text-primary" />
-            <span>Buka Sinkronisasi P2P →</span>
+            <span>Buka Sync Vault →</span>
           </Link>
         </div>
       </div>
@@ -334,6 +338,25 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
                 />
               </div>
             </div>
+
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border bg-black/[0.02] p-3 text-xs dark:bg-white/[0.03]">
+              <input
+                type="checkbox"
+                data-testid="checkbox-import-as-copy"
+                checked={importAsCopy}
+                onChange={(e) => setImportAsCopy(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+              />
+              <span className="leading-relaxed">
+                <strong className="text-foreground">
+                  Impor sebagai salinan Book baru (ID &amp; Book Key baru)
+                </strong>
+                <span className="block text-[11px] text-muted-foreground">
+                  Jika tidak dicentang, pemulihan akan menggabungkan otomatis
+                  dengan data terbaru di Sync Vault (HLC LWW).
+                </span>
+              </span>
+            </label>
 
             <div className="flex items-center justify-end">
               <button

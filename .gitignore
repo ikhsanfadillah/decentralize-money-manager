@@ -24,6 +24,8 @@ dist-ssr
 *.sw?
 
 
-# P2P Local Testing Data & Environment
+# Local Testing Data & Environment Secrets
 .env
+.dev.vars
+.wrangler
 .data-peer*

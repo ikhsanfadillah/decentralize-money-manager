@@ -90,7 +90,7 @@ describe("BarcodeScannerModal", () => {
     // Switch to manual input
     fireEvent.click(screen.getByText("Input Manual"));
     expect(
-      screen.getByPlaceholderText(/Tempel link undangan/i)
+      screen.getByPlaceholderText(/Masukkan kode 6 karakter/i)
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Verifikasi & Periksa Kode/i })
@@ -116,7 +116,7 @@ describe("BarcodeScannerModal", () => {
     );
 
     fireEvent.click(screen.getByText("Input Manual"));
-    const textarea = screen.getByPlaceholderText(/Tempel link undangan/i);
+    const textarea = screen.getByPlaceholderText(/Masukkan kode 6 karakter/i);
     fireEvent.change(textarea, { target: { value: token } });
 
     fireEvent.click(
@@ -144,7 +144,7 @@ describe("BarcodeScannerModal", () => {
     );
 
     fireEvent.click(screen.getByText("Input Manual"));
-    const textarea = screen.getByPlaceholderText(/Tempel link undangan/i);
+    const textarea = screen.getByPlaceholderText(/Masukkan kode 6 karakter/i);
     fireEvent.change(textarea, { target: { value: token } });
 
     fireEvent.click(

@@ -27,6 +27,20 @@ export interface CategoryRowInternal {
   updated_hlc: string;
 }
 
+export interface BookMetaOpRow {
+  id: "book_meta";
+  name: string;
+  kind: string;
+  updated_hlc: string;
+}
+
+export interface DeviceProfileOpRow {
+  id: string;
+  device_id: string;
+  device_name: string;
+  updated_hlc: string;
+}
+
 export type LocalOpBroadcastFn = (bookId: string, op: CrdtOp) => void;
 
 export function loadClockFromDb(db: Database): HlcClock {
@@ -437,8 +451,8 @@ export function writeLocalBudgetOp(
   });
 
   db.exec({
-    sql: `INSERT INTO crdt_oplog (hlc_timestamp, table_name, row_id, payload_json, device_id)
-          VALUES (?1, 'budgets', ?2, ?3, ?4)`,
+    sql: `INSERT INTO crdt_oplog (hlc_timestamp, table_name, row_id, payload_json, device_id, synced_to_vault)
+          VALUES (?1, 'budgets', ?2, ?3, ?4, 0)`,
     bind: [row.updated_hlc, row.id, payloadJson, deviceId],
   });
 
@@ -447,6 +461,109 @@ export function writeLocalBudgetOp(
       hlc_timestamp: row.updated_hlc,
       table_name: "budgets",
       row_id: row.id,
+      payload_json: payloadJson,
+      device_id: deviceId,
+    });
+  }
+}
+
+export function writeLocalBookMetaOp(
+  db: Database,
+  row: BookMetaOpRow,
+  deviceId: string,
+  bookId?: string,
+  onOp?: LocalOpBroadcastFn
+): void {
+  const trimmedName = row.name.trim();
+  if (!trimmedName) {
+    throw new TauriCommandError("VALIDATION_ERROR", "Book name cannot be empty");
+  }
+  const cleanKind = (row.kind?.trim() || "PERSONAL").toUpperCase();
+  const cleanRow: BookMetaOpRow = {
+    id: "book_meta",
+    name: trimmedName,
+    kind: cleanKind,
+    updated_hlc: row.updated_hlc,
+  };
+  const payloadJson = JSON.stringify({ op: "upsert", row: cleanRow });
+
+  db.exec({
+    sql: `INSERT INTO meta (key, value) VALUES ('book_name', ?1)
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    bind: [cleanRow.name],
+  });
+  db.exec({
+    sql: `INSERT INTO meta (key, value) VALUES ('book_kind', ?1)
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    bind: [cleanRow.kind],
+  });
+  db.exec({
+    sql: `INSERT INTO meta (key, value) VALUES ('book_meta_hlc', ?1)
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    bind: [cleanRow.updated_hlc],
+  });
+
+  db.exec({
+    sql: `INSERT INTO crdt_oplog (hlc_timestamp, table_name, row_id, payload_json, device_id, synced_to_vault)
+          VALUES (?1, 'book_meta', 'book_meta', ?2, ?3, 0)`,
+    bind: [cleanRow.updated_hlc, payloadJson, deviceId],
+  });
+
+  if (bookId && onOp) {
+    onOp(bookId, {
+      hlc_timestamp: cleanRow.updated_hlc,
+      table_name: "book_meta",
+      row_id: "book_meta",
+      payload_json: payloadJson,
+      device_id: deviceId,
+    });
+  }
+}
+
+export function writeLocalDeviceProfileOp(
+  db: Database,
+  row: DeviceProfileOpRow,
+  deviceId: string,
+  bookId?: string,
+  onOp?: LocalOpBroadcastFn
+): void {
+  const trimmedName = row.device_name.trim();
+  if (!trimmedName) {
+    throw new TauriCommandError(
+      "VALIDATION_ERROR",
+      "Nama perangkat tidak boleh kosong"
+    );
+  }
+  const cleanRow: DeviceProfileOpRow = {
+    id: row.device_id,
+    device_id: row.device_id,
+    device_name: trimmedName,
+    updated_hlc: row.updated_hlc,
+  };
+  const payloadJson = JSON.stringify({ op: "upsert", row: cleanRow });
+
+  db.exec({
+    sql: `INSERT INTO meta (key, value) VALUES ('device_name', ?1)
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    bind: [cleanRow.device_name],
+  });
+  db.exec({
+    sql: `INSERT INTO meta (key, value) VALUES (?1, ?2)
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    bind: [`device_profile_hlc:${cleanRow.device_id}`, cleanRow.updated_hlc],
+  });
+
+  db.exec({
+    sql: `INSERT INTO crdt_oplog (hlc_timestamp, table_name, row_id, payload_json, device_id, synced_to_vault)
+          VALUES (?1, 'device_profile', ?2, ?3, ?4, 0)`,
+    bind: [cleanRow.updated_hlc, cleanRow.device_id, payloadJson, deviceId],
+  });
+
+  if (bookId && onOp) {
+    onOp(bookId, {
+      hlc_timestamp: cleanRow.updated_hlc,
+      table_name: "device_profile",
+      row_id: cleanRow.device_id,
       payload_json: payloadJson,
       device_id: deviceId,
     });

@@ -10,7 +10,14 @@ import {
   loadClockFromDb,
   saveClockToDb,
   writeLocalAccountOp,
+  writeLocalBookMetaOp,
+  writeLocalDeviceProfileOp,
 } from "./crdt-ops";
+
+export interface InitBookDbOptions {
+  bookKind?: string;
+  vaultSyncEnabled?: boolean;
+}
 
 export function configurePragmas(db: Database): void {
   db.exec(
@@ -37,13 +44,13 @@ export function initBookDb(
   db: Database,
   bookId: string,
   bookName: string,
-  seedDefaults: boolean
+  seedDefaults: boolean,
+  options?: InitBookDbOptions
 ): void {
   configurePragmas(db);
 
-  const currentVersion = Number(
-    db.selectValue("PRAGMA user_version") ?? 0
-  );
+  const currentVersion = Number(db.selectValue("PRAGMA user_version") ?? 0);
+  const isLegacyV1Upgrade = currentVersion === 1;
 
   if (currentVersion < 1) {
     db.transaction("IMMEDIATE", (tx) => {
@@ -103,7 +110,8 @@ export function initBookDb(
             table_name TEXT NOT NULL,
             row_id TEXT NOT NULL,
             payload_json TEXT NOT NULL,
-            device_id TEXT NOT NULL
+            device_id TEXT NOT NULL,
+            synced_to_vault INTEGER NOT NULL DEFAULT 0
         );
 
         CREATE TABLE IF NOT EXISTS sync_peers (
@@ -120,12 +128,27 @@ export function initBookDb(
         CREATE INDEX IF NOT EXISTS idx_transactions_account_id ON transactions(account_id);
         CREATE INDEX IF NOT EXISTS idx_transactions_category_id ON transactions(category_id);
         CREATE INDEX IF NOT EXISTS idx_crdt_oplog_device_hlc ON crdt_oplog(device_id, hlc_timestamp);
+        CREATE INDEX IF NOT EXISTS idx_crdt_oplog_unsynced ON crdt_oplog(synced_to_vault, hlc_timestamp);
         CREATE INDEX IF NOT EXISTS idx_categories_kind_norm ON categories(kind, normalized_name);
         CREATE INDEX IF NOT EXISTS idx_budgets_cat_period ON budgets(category_id, period);
         CREATE INDEX IF NOT EXISTS idx_transactions_type_date ON transactions(tx_type, tx_date);
 
-        PRAGMA user_version = 1;
+        PRAGMA user_version = 2;
       `);
+    });
+  } else if (currentVersion < 2) {
+    db.transaction("IMMEDIATE", (tx) => {
+      try {
+        tx.exec(
+          "ALTER TABLE crdt_oplog ADD COLUMN synced_to_vault INTEGER NOT NULL DEFAULT 0"
+        );
+      } catch {
+        // Column already exists
+      }
+      tx.exec(
+        "CREATE INDEX IF NOT EXISTS idx_crdt_oplog_unsynced ON crdt_oplog(synced_to_vault, hlc_timestamp)"
+      );
+      tx.exec("PRAGMA user_version = 2");
     });
   }
 
@@ -156,10 +179,15 @@ export function initBookDb(
       bind: [bookId],
     });
     tx.exec({
-      sql: `INSERT INTO meta (key, value) VALUES ('book_name', ?1)
-            ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      sql: `INSERT OR IGNORE INTO meta (key, value) VALUES ('book_name', ?1)`,
       bind: [bookName],
     });
+    if (options?.bookKind) {
+      tx.exec({
+        sql: `INSERT OR IGNORE INTO meta (key, value) VALUES ('book_kind', ?1)`,
+        bind: [options.bookKind.trim().toUpperCase()],
+      });
+    }
 
     let deviceName = tx.selectValue(
       "SELECT value FROM meta WHERE key = 'device_name'"
@@ -169,15 +197,19 @@ export function initBookDb(
       deviceName =
         typeof navigator !== "undefined" && /android/i.test(navigator.userAgent)
           ? "Android Phone"
-          : typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent)
-          ? "iPhone"
-          : typeof navigator !== "undefined" && /macintosh|mac os x/i.test(navigator.userAgent)
-          ? "Mac"
-          : typeof navigator !== "undefined" && /windows/i.test(navigator.userAgent)
-          ? "Windows PC"
-          : typeof navigator !== "undefined" && /linux/i.test(navigator.userAgent)
-          ? "Linux PC"
-          : "Web Browser";
+          : typeof navigator !== "undefined" &&
+              /iphone|ipad|ipod/i.test(navigator.userAgent)
+            ? "iPhone"
+            : typeof navigator !== "undefined" &&
+                /macintosh|mac os x/i.test(navigator.userAgent)
+              ? "Mac"
+              : typeof navigator !== "undefined" &&
+                  /windows/i.test(navigator.userAgent)
+                ? "Windows PC"
+                : typeof navigator !== "undefined" &&
+                    /linux/i.test(navigator.userAgent)
+                  ? "Linux PC"
+                  : "Web Browser";
       tx.exec({
         sql: "INSERT INTO meta (key, value) VALUES ('device_name', ?1)",
         bind: [deviceName],
@@ -208,12 +240,44 @@ export function initBookDb(
       });
     }
 
+    // Initialize Sync Vault metadata cleanly for new vs legacy upgraded Books
+    const existingSyncEnabled = tx.selectValue(
+      "SELECT value FROM meta WHERE key = 'vault_sync_enabled'"
+    ) as string | undefined;
+
+    if (existingSyncEnabled === undefined) {
+      if (isLegacyV1Upgrade && !seedDefaults) {
+        // Legacy existing Book: stay Local-Only until user approves 1-time Sync Vault banner (Q16-A)
+        tx.exec({
+          sql: "INSERT INTO meta (key, value) VALUES ('vault_sync_enabled', '0')",
+        });
+        tx.exec({
+          sql: "INSERT OR IGNORE INTO meta (key, value) VALUES ('vault_migration_prompted', '0')",
+        });
+      } else {
+        const defaultEnabled = options?.vaultSyncEnabled === false ? "0" : "1";
+        tx.exec({
+          sql: "INSERT INTO meta (key, value) VALUES ('vault_sync_enabled', ?1)",
+          bind: [defaultEnabled],
+        });
+        tx.exec({
+          sql: "INSERT OR IGNORE INTO meta (key, value) VALUES ('vault_migration_prompted', '1')",
+        });
+      }
+    }
+
+    tx.exec({
+      sql: "INSERT OR IGNORE INTO meta (key, value) VALUES ('last_pulled_seq', '0')",
+    });
+
     if (seedDefaults) {
       const accCount = Number(
         tx.selectValue("SELECT COUNT(*) FROM accounts") ?? 0
       );
+      const clock = loadClockFromDb(tx);
+      let clockDirty = false;
+
       if (accCount === 0) {
-        const clock = loadClockFromDb(tx);
         const hlcAcc = clock.tick(systemNowMs()).toString();
         const cashRow: AccountRow = {
           id: DEFAULT_CASH_ACCOUNT_ID,
@@ -225,9 +289,53 @@ export function initBookDb(
           updated_hlc: hlcAcc,
         };
         writeLocalAccountOp(tx, cashRow, deviceId);
+        clockDirty = true;
+      }
+
+      const bookMetaCount = Number(
+        tx.selectValue(
+          "SELECT COUNT(*) FROM crdt_oplog WHERE table_name = 'book_meta'"
+        ) ?? 0
+      );
+      if (bookMetaCount === 0) {
+        const hlcMeta = clock.tick(systemNowMs()).toString();
+        writeLocalBookMetaOp(
+          tx,
+          {
+            id: "book_meta",
+            name: bookName,
+            kind: (options?.bookKind || "PERSONAL").toUpperCase(),
+            updated_hlc: hlcMeta,
+          },
+          deviceId
+        );
+        clockDirty = true;
+      }
+
+      const deviceProfileCount = Number(
+        tx.selectValue(
+          "SELECT COUNT(*) FROM crdt_oplog WHERE table_name = 'device_profile' AND row_id = ?1",
+          [deviceId]
+        ) ?? 0
+      );
+      if (deviceProfileCount === 0) {
+        const hlcDev = clock.tick(systemNowMs()).toString();
+        writeLocalDeviceProfileOp(
+          tx,
+          {
+            id: deviceId,
+            device_id: deviceId,
+            device_name: deviceName,
+            updated_hlc: hlcDev,
+          },
+          deviceId
+        );
+        clockDirty = true;
+      }
+
+      if (clockDirty) {
         saveClockToDb(tx, clock);
       }
     }
   });
 }
-

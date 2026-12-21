@@ -1,4 +1,4 @@
-const CACHE_NAME = "dmm-pwa-v1";
+const CACHE_NAME = "dmm-pwa-v2";
 const PRECACHE_ASSETS = ["/", "/index.html", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
@@ -57,7 +57,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/__dmm_signal")) {
+  // Never intercept or cache Sync Vault API requests
+  if (url.pathname.startsWith("/api/")) {
     return;
   }
 

@@ -1,0 +1,8 @@
+# Cloudflare Worker / Vite Dev Local Secrets (salin menjadi .dev.vars)
+# File .dev.vars di-ignore oleh git.
+
+TURSO_DATABASE_URL=libsql://dmm-sync-vault-your-org.turso.io
+TURSO_AUTH_TOKEN=your_turso_read_write_auth_token
+
+# Opsional: aktifkan passcode akses Sync Vault untuk deployment pribadi
+# SYNC_ACCESS_PASSCODE=

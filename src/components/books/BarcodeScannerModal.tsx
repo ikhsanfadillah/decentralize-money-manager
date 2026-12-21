@@ -26,6 +26,8 @@ import {
   decodeInviteToken,
   type InviteTokenPayload,
 } from "../../lib/web-core";
+import { extractPairingCode } from "../../lib/sync-vault-crypto";
+import { tauriApi } from "../../lib/tauri-api";
 import { formatExpiryTime } from "../../lib/date";
 import { pushToast } from "../../lib/toast";
 
@@ -194,7 +196,10 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
       if (!trimmed) return;
 
       try {
-        const decoded = decodeInviteToken(trimmed);
+        const shortCode = extractPairingCode(trimmed);
+        const decoded = shortCode
+          ? (await tauriApi.resolvePairingCode(shortCode)).payload
+          : decodeInviteToken(trimmed);
 
         // Check if expired
         if (
@@ -213,7 +218,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
         // Valid invite
         playScanBeep();
         setIsSuccessFeedback(true);
-        setRawScannedText(trimmed);
+        setRawScannedText(shortCode ?? trimmed);
         setParsedPayload(decoded);
         setScanErrorMessage(null);
         void stopCamera();
@@ -642,7 +647,9 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                           isExpired ? "text-rose-400" : "text-foreground"
                         }`}
                       >
-                        {formatExpiryTime(parsedPayload.expires_at)}
+                        {parsedPayload.is_permanent
+                          ? "Permanen (Sync Vault)"
+                          : formatExpiryTime(parsedPayload.expires_at)}
                       </span>
                     </div>
                     {parsedPayload.inviter_node_addr?.node_id && (
@@ -681,8 +688,9 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                 ) : (
                   <div className="contrast-card p-3.5">
                     <p className="text-xs text-white/80 leading-relaxed">
-                      Setelah bergabung, catatan transaksi buku ini akan
-                      disinkronkan secara peer-to-peer (P2P) antar perangkat.
+                      {parsedPayload.is_permanent
+                        ? "Setelah bergabung, seluruh transaksi akan diunduh dan didekripsi lokal melalui Sync Vault (terenkripsi End-to-End)."
+                        : "Setelah bergabung, catatan transaksi buku ini akan disinkronkan secara peer-to-peer (P2P) antar perangkat."}
                     </p>
                   </div>
                 )}
@@ -810,7 +818,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                         rows={3}
                         value={manualInput}
                         onChange={(e) => setManualInput(e.target.value)}
-                        placeholder="Tempel link undangan (https://.../#/invite?d=...) atau token kode undangan..."
+                        placeholder="Masukkan kode 6 karakter (mis. Ab3kZ9), link pendek, atau token pemulihan..."
                         className="mt-1.5 w-full rounded-xl border border-border bg-black/[0.03] dark:bg-white/[0.06] p-3 font-mono text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
                       />
                     </div>

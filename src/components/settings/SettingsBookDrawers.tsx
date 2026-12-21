@@ -48,7 +48,7 @@ export interface SettingsBookDrawersProps {
   isDeleteBookConfirmOpen: boolean;
   setIsDeleteBookConfirmOpen: (open: boolean) => void;
   isDeletingBook: boolean;
-  onConfirmDeleteBook: () => Promise<void>;
+  onConfirmDeleteBook: (purgeVault: boolean) => Promise<void>;
 
   isSwitchBookDrawerOpen: boolean;
   setIsSwitchBookDrawerOpen: (open: boolean) => void;
@@ -83,6 +83,14 @@ export const SettingsBookDrawers: React.FC<SettingsBookDrawersProps> = ({
   setIsSwitchBookDrawerOpen,
   onSwitchBook,
 }) => {
+  const [purgeVaultChecked, setPurgeVaultChecked] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!isDeleteBookConfirmOpen) {
+      setPurgeVaultChecked(false);
+    }
+  }, [isDeleteBookConfirmOpen]);
+
   return (
     <>
       {/* Modal Edit Device Name */}
@@ -253,9 +261,9 @@ export const SettingsBookDrawers: React.FC<SettingsBookDrawersProps> = ({
                   id="delete-book-confirm-desc"
                   className="mx-auto max-w-xs text-center text-xs text-muted-foreground"
                 >
-                  Buku ini beserta seluruh rekening, kategori, transaksi, dan
-                  anggaran di dalamnya akan dihapus permanen dari perangkat ini.
-                  Tindakan ini tidak dapat dibatalkan.
+                  Secara bawaan, tindakan ini hanya menghapus Book dari
+                  perangkat ini (<strong>Leave Book</strong>). Data terenkripsi
+                  di Sync Vault tetap aman untuk perangkat lain.
                 </DrawerDescription>
               </DrawerHeader>
 
@@ -280,6 +288,26 @@ export const SettingsBookDrawers: React.FC<SettingsBookDrawersProps> = ({
                   </span>
                 </div>
               </div>
+
+              {/* Explicit Purge Vault Opt-In (Q12-A) */}
+              <label className="mt-3 flex w-full cursor-pointer items-start gap-2.5 rounded-2xl border border-rose-500/30 bg-rose-500/[0.06] p-3 text-left">
+                <input
+                  type="checkbox"
+                  data-testid="checkbox-purge-vault"
+                  checked={purgeVaultChecked}
+                  onChange={(e) => setPurgeVaultChecked(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-rose-600"
+                />
+                <span className="text-[11px] leading-relaxed text-foreground">
+                  <strong className="text-rose-600 dark:text-rose-400">
+                    Hapus permanen juga dari Sync Vault (Purge Vault)
+                  </strong>
+                  <span className="block text-muted-foreground">
+                    Menghapus seluruh stream terenkripsi di server sehingga
+                    perangkat lain tidak bisa mengunduh Book ini lagi.
+                  </span>
+                </span>
+              </label>
             </div>
           </div>
 
@@ -296,11 +324,17 @@ export const SettingsBookDrawers: React.FC<SettingsBookDrawersProps> = ({
               type="button"
               data-testid="confirm-delete-book-button"
               disabled={isDeletingBook}
-              onClick={() => void onConfirmDeleteBook()}
+              onClick={() => void onConfirmDeleteBook(purgeVaultChecked)}
               className="nav-touch-item inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-rose-600 px-4 text-xs font-semibold text-white transition-all hover:bg-rose-700 active:scale-98 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-rose-600"
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
-              <span>{isDeletingBook ? "Menghapus..." : "Hapus Buku"}</span>
+              <span>
+                {isDeletingBook
+                  ? "Menghapus..."
+                  : purgeVaultChecked
+                    ? "Hapus & Purge Vault"
+                    : "Hapus Buku"}
+              </span>
             </button>
           </DrawerFooter>
         </DrawerContent>

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as BooksBookIdRouteImport } from './routes/books.$bookId'
+import { Route as ICodeRouteImport } from './routes/i.$code'
 import { Route as BooksBookIdIndexRouteImport } from './routes/books.$bookId.index'
 import { Route as BooksBookIdAccountsRouteImport } from './routes/books.$bookId.accounts'
 import { Route as BooksBookIdBackupRouteImport } from './routes/books.$bookId.backup'
@@ -36,6 +37,11 @@ const InviteRoute = InviteRouteImport.update({
 const BooksBookIdRoute = BooksBookIdRouteImport.update({
   id: '/books/$bookId',
   path: '/books/$bookId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ICodeRoute = ICodeRouteImport.update({
+  id: '/i/$code',
+  path: '/i/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BooksBookIdIndexRoute = BooksBookIdIndexRouteImport.update({
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/invite': typeof InviteRoute
   '/books/$bookId': typeof BooksBookIdRouteWithChildren
+  '/i/$code': typeof ICodeRoute
   '/books/$bookId/accounts': typeof BooksBookIdAccountsRoute
   '/books/$bookId/backup': typeof BooksBookIdBackupRoute
   '/books/$bookId/budgets': typeof BooksBookIdBudgetsRoute
@@ -107,6 +114,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/invite': typeof InviteRoute
+  '/i/$code': typeof ICodeRoute
   '/books/$bookId/accounts': typeof BooksBookIdAccountsRoute
   '/books/$bookId/backup': typeof BooksBookIdBackupRoute
   '/books/$bookId/budgets': typeof BooksBookIdBudgetsRoute
@@ -123,6 +131,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/invite': typeof InviteRoute
   '/books/$bookId': typeof BooksBookIdRouteWithChildren
+  '/i/$code': typeof ICodeRoute
   '/books/$bookId/accounts': typeof BooksBookIdAccountsRoute
   '/books/$bookId/backup': typeof BooksBookIdBackupRoute
   '/books/$bookId/budgets': typeof BooksBookIdBudgetsRoute
@@ -140,6 +149,7 @@ export interface FileRouteTypes {
     | '/'
     | '/invite'
     | '/books/$bookId'
+    | '/i/$code'
     | '/books/$bookId/accounts'
     | '/books/$bookId/backup'
     | '/books/$bookId/budgets'
@@ -154,6 +164,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/invite'
+    | '/i/$code'
     | '/books/$bookId/accounts'
     | '/books/$bookId/backup'
     | '/books/$bookId/budgets'
@@ -169,6 +180,7 @@ export interface FileRouteTypes {
     | '/'
     | '/invite'
     | '/books/$bookId'
+    | '/i/$code'
     | '/books/$bookId/accounts'
     | '/books/$bookId/backup'
     | '/books/$bookId/budgets'
@@ -185,6 +197,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   InviteRoute: typeof InviteRoute
   BooksBookIdRoute: typeof BooksBookIdRouteWithChildren
+  ICodeRoute: typeof ICodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -208,6 +221,13 @@ declare module '@tanstack/react-router' {
       path: '/books/$bookId'
       fullPath: '/books/$bookId'
       preLoaderRoute: typeof BooksBookIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/i/$code': {
+      id: '/i/$code'
+      path: '/i/$code'
+      fullPath: '/i/$code'
+      preLoaderRoute: typeof ICodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/books/$bookId/': {
@@ -317,6 +337,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   InviteRoute: InviteRoute,
   BooksBookIdRoute: BooksBookIdRouteWithChildren,
+  ICodeRoute: ICodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

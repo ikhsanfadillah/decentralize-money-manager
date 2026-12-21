@@ -6,12 +6,16 @@ export interface WizardStepBookNameProps {
   bookName: string;
   onBookNameChange: (name: string) => void;
   onEnterNext: () => void;
+  localOnly?: boolean;
+  onLocalOnlyChange?: (localOnly: boolean) => void;
 }
 
 export const WizardStepBookName: React.FC<WizardStepBookNameProps> = ({
   bookName,
   onBookNameChange,
   onEnterNext,
+  localOnly = false,
+  onLocalOnlyChange,
 }) => (
   <div className="space-y-4" data-testid="wizard-step-1">
     <div className="space-y-1.5">
@@ -61,6 +65,29 @@ export const WizardStepBookName: React.FC<WizardStepBookNameProps> = ({
         })}
       </div>
     </div>
+
+    {/* Sync Vault vs Local-Only Book Option */}
+    {onLocalOnlyChange && (
+      <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-border/80 bg-black/[0.02] p-3 text-xs dark:bg-white/[0.04]">
+        <input
+          type="checkbox"
+          data-testid="checkbox-create-local-only"
+          checked={localOnly}
+          onChange={(e) => onLocalOnlyChange(e.target.checked)}
+          className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+        />
+        <span className="leading-relaxed">
+          <strong className="text-foreground">
+            Simpan lokal saja (Local-Only Book)
+          </strong>
+          <span className="block text-[11px] text-muted-foreground">
+            Secara bawaan, Book baru otomatis dienkripsi &amp; disinkronkan ke
+            Sync Vault. Centang ini jika Anda ingin data hanya tersimpan di
+            perangkat ini.
+          </span>
+        </span>
+      </label>
+    )}
 
     {/* Setup Overview Card */}
     <div className="rounded-2xl border border-border/80 bg-black/[0.02] p-3.5 dark:bg-white/[0.04]">

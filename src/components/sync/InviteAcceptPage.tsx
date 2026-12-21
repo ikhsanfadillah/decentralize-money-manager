@@ -5,25 +5,41 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  Cloud,
   RefreshCw,
   ShieldCheck,
   Users,
 } from "lucide-react";
-import { tauriApi } from "../../lib/tauri-api";
+import { tauriApi, type BookKind } from "../../lib/tauri-api";
+import { extractPairingCode } from "../../lib/sync-vault-crypto";
 import { decodeInviteToken, type InviteTokenPayload } from "../../lib/web-core";
 import { pushToast } from "../../lib/toast";
-import { formatExpiryTime } from "../../lib/date";
 
-export const InviteAcceptPage: React.FC = () => {
+export interface InviteAcceptPageProps {
+  pairingCode?: string;
+}
+
+function formatCountdown(remainingSecs: number): string {
+  const clamped = Math.max(0, Math.floor(remainingSecs));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+}
+
+export const InviteAcceptPage: React.FC<InviteAcceptPageProps> = ({
+  pairingCode,
+}) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const search = useSearch({ strict: false }) as { d?: string };
 
-  const [rawToken] = React.useState<string>(() => {
+  const [rawInput] = React.useState<string>(() => {
+    if (pairingCode && pairingCode.trim().length > 0) {
+      return pairingCode.trim();
+    }
     if (search?.d && typeof search.d === "string" && search.d.trim().length > 0) {
       return search.d.trim();
     }
-    // Fallback: check hash parameters if search didn't catch ?d=
     if (typeof window !== "undefined" && window.location.hash.includes("d=")) {
       try {
         const qIdx = window.location.hash.indexOf("?");
@@ -39,40 +55,65 @@ export const InviteAcceptPage: React.FC = () => {
     return "";
   });
 
-  const [parsedPayload, setParsedPayload] = React.useState<InviteTokenPayload | null>(null);
+  const [parsedPayload, setParsedPayload] =
+    React.useState<InviteTokenPayload | null>(null);
+  const [nowMs, setNowMs] = React.useState(() => Date.now());
 
-  // Parse and validate token on mount
+  const isEphemeralPairing = Boolean(
+    parsedPayload && !parsedPayload.is_permanent
+  );
+
   React.useEffect(() => {
-    if (!rawToken) {
-      pushToast("Link undangan tidak memiliki parameter data yang valid", {
+    if (!isEphemeralPairing) return;
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [isEphemeralPairing]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+
+    if (!rawInput) {
+      pushToast("Link atau kode pairing tidak valid", {
         variant: "error",
       });
       void navigate({ to: "/" });
       return;
     }
 
-    try {
-      const decoded = decodeInviteToken(rawToken);
-      if (new Date(decoded.expires_at).getTime() < Date.now()) {
-        pushToast("Kode undangan telah kedaluwarsa (>10 menit)", {
-          description: "Minta pengundang untuk membuat link undangan baru.",
+    const resolve = async () => {
+      try {
+        const shortCode = extractPairingCode(rawInput);
+        if (shortCode) {
+          const resolved = await tauriApi.resolvePairingCode(shortCode);
+          if (!cancelled) {
+            setParsedPayload(resolved.payload);
+          }
+          return;
+        }
+        const decoded = decodeInviteToken(rawInput);
+        if (!cancelled) {
+          setParsedPayload(decoded);
+        }
+      } catch (err: unknown) {
+        if (cancelled) return;
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Kode pairing tidak ditemukan atau sudah kedaluwarsa";
+        pushToast("Kode pairing tidak valid", {
+          description: msg,
           variant: "error",
         });
         void navigate({ to: "/" });
-        return;
       }
-      setParsedPayload(decoded);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Format link undangan tidak valid";
-      pushToast("Link undangan tidak valid", {
-        description: msg,
-        variant: "error",
-      });
-      void navigate({ to: "/" });
-    }
-  }, [rawToken, navigate]);
+    };
 
-  // Query existing books to check for duplicate
+    void resolve();
+    return () => {
+      cancelled = true;
+    };
+  }, [rawInput, navigate]);
+
   const booksQuery = useQuery({
     queryKey: ["books"],
     queryFn: () => tauriApi.listBooks(),
@@ -83,14 +124,22 @@ export const InviteAcceptPage: React.FC = () => {
     return booksQuery.data.find((b) => b.id === parsedPayload.book_id) ?? null;
   }, [parsedPayload, booksQuery.data]);
 
+  const remainingSecs = React.useMemo(() => {
+    if (!isEphemeralPairing || !parsedPayload?.expires_at) return null;
+    return Math.ceil((new Date(parsedPayload.expires_at).getTime() - nowMs) / 1000);
+  }, [isEphemeralPairing, parsedPayload, nowMs]);
+
+  const isExpired = remainingSecs !== null && remainingSecs <= 0;
+
   const joinMutation = useMutation({
     mutationFn: async () => {
-      if (!parsedPayload) throw new Error("Undangan belum siap");
-      return await tauriApi.joinBookFromInvite(rawToken, "PERSONAL");
+      if (!parsedPayload) throw new Error("Kode pairing belum siap");
+      const kind = (parsedPayload.book_kind || "PERSONAL") as BookKind;
+      return await tauriApi.joinBookFromInvite(rawInput, kind);
     },
     onSuccess: (meta) => {
       void queryClient.invalidateQueries({ queryKey: ["books"] });
-      pushToast(`Berhasil bergabung ke buku '${meta.name}'!`, {
+      pushToast(`Berhasil bergabung ke Book '${meta.name}'!`, {
         variant: "success",
       });
       void navigate({
@@ -100,8 +149,8 @@ export const InviteAcceptPage: React.FC = () => {
     },
     onError: (err: unknown) => {
       const msg =
-        err instanceof Error ? err.message : "Gagal memproses undangan buku";
-      pushToast("Gagal bergabung ke buku", {
+        err instanceof Error ? err.message : "Gagal memproses kode pairing";
+      pushToast("Gagal bergabung ke Book", {
         description: msg,
         variant: "error",
       });
@@ -120,7 +169,7 @@ export const InviteAcceptPage: React.FC = () => {
     if (!existingBook) return;
     try {
       await tauriApi.triggerManualSync(existingBook.id);
-      pushToast("Sinkronisasi instan dipicu", { variant: "info" });
+      pushToast("Sinkronisasi Sync Vault selesai", { variant: "info" });
       void navigate({
         to: "/books/$bookId/dashboard",
         params: { bookId: existingBook.id },
@@ -136,7 +185,7 @@ export const InviteAcceptPage: React.FC = () => {
         <div className="glass-card flex flex-col items-center gap-3 px-8 py-6 text-muted-foreground">
           <RefreshCw className="h-7 w-7 animate-spin text-primary" />
           <p className="text-sm font-medium text-foreground">
-            Memvalidasi kode undangan P2P...
+            Memvalidasi kode pairing...
           </p>
         </div>
       </div>
@@ -147,14 +196,13 @@ export const InviteAcceptPage: React.FC = () => {
     <div className="animate-page-in mx-auto flex min-h-[75vh] w-full max-w-lg items-center justify-center p-4">
       <div className="glass-card w-full p-6 sm:p-8">
         {existingBook ? (
-          /* State 1: Buku sudah ada di perangkat ini */
           <div className="flex flex-col items-center text-center">
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full border border-emerald-500/30 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="h-8 w-8" />
             </div>
 
             <span className="mb-2 inline-flex items-center rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-              Buku Sudah Terdaftar
+              Book Sudah Terdaftar
             </span>
 
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
@@ -162,7 +210,9 @@ export const InviteAcceptPage: React.FC = () => {
             </h1>
 
             <p className="mt-2 text-sm text-muted-foreground">
-              Buku keuangan ini sudah tersimpan dan aktif di perangkat Anda. Anda dapat langsung membukanya atau menjalankan sinkronisasi data terbaru.
+              Book keuangan ini sudah tersimpan di perangkat Anda. Anda dapat
+              langsung membukanya atau menarik pembaruan terbaru dari Sync
+              Vault.
             </p>
 
             <div className="mt-6 flex w-full flex-col gap-3">
@@ -172,7 +222,7 @@ export const InviteAcceptPage: React.FC = () => {
                 className="nav-touch-item flex w-full items-center justify-center gap-2 rounded-full bg-cta-surface px-5 py-3 text-sm font-semibold text-cta-foreground transition-opacity hover:opacity-90 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
               >
                 <BookOpen className="h-4 w-4" />
-                Buka Buku Sekarang
+                Buka Book Sekarang
               </button>
 
               <button
@@ -181,67 +231,84 @@ export const InviteAcceptPage: React.FC = () => {
                 className="nav-touch-item flex w-full items-center justify-center gap-2 rounded-full border border-border bg-black/[0.04] px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted dark:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
               >
                 <RefreshCw className="h-4 w-4" />
-                Sinkronkan Ulang &amp; Buka
+                Tarik Pembaruan &amp; Buka
               </button>
             </div>
           </div>
         ) : (
-          /* State 2: Buku baru, konfirmasi bergabung */
           <div className="flex flex-col">
             <div className="mb-5 flex items-center justify-between border-b border-border/70 pb-4">
               <div className="flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cta-surface text-cta-foreground">
-                  <Users className="h-5 w-5" />
+                  <Cloud className="h-5 w-5" />
                 </div>
                 <div>
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">
-                    Undangan Kolaborasi P2P
+                    Sync Vault · End-to-End Encrypted
                   </span>
                   <h2 className="text-lg font-bold tracking-tight text-foreground">
-                    Gabung ke Buku Keuangan
+                    Gabung ke Book Keuangan
                   </h2>
                 </div>
               </div>
             </div>
 
             <div className="rounded-2xl border border-primary/30 bg-primary/10 p-4">
-              <span className="text-xs text-muted-foreground">Nama Buku:</span>
+              <span className="text-xs text-muted-foreground">Nama Book:</span>
               <p className="mt-0.5 text-xl font-bold text-foreground">
                 {parsedPayload.book_name}
               </p>
-              <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-black/[0.05] px-2.5 py-0.5 font-mono text-[11px] text-primary dark:bg-white/[0.06]">
-                <Clock className="h-3 w-3" />
-                <span>Berlaku hingga {formatExpiryTime(parsedPayload.expires_at)}</span>
-              </div>
+              {isEphemeralPairing && remainingSecs !== null ? (
+                <div
+                  className={`mt-2 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                    isExpired
+                      ? "border-rose-500/40 bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                      : "border-primary/35 bg-black/[0.05] text-primary dark:bg-white/[0.06]"
+                  }`}
+                >
+                  <Clock className="h-3 w-3" />
+                  <span>
+                    {isExpired
+                      ? "Kode kedaluwarsa"
+                      : `Berlaku ${formatCountdown(remainingSecs)} lagi (1× pakai)`}
+                  </span>
+                </div>
+              ) : (
+                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 className="h-3 w-3" />
+                  <span>Token Pemulihan Permanen</span>
+                </div>
+              )}
             </div>
 
-            {/* Zero-Knowledge Security Notice */}
             <div className="contrast-card mt-4 flex items-start gap-3 p-3.5 text-xs text-white/85">
               <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-zinc-950">
                 <ShieldCheck className="h-4 w-4" />
               </div>
               <span className="leading-relaxed">
-                Sinkronisasi berjalan langsung antar-perangkat secara{" "}
-                <strong className="text-amber-300">End-to-End Encrypted</strong>. Server relay tidak dapat membaca catatan transaksi Anda.
+                Seluruh transaksi diunduh dari Sync Vault dan didekripsi lokal
+                di perangkat Anda menggunakan{" "}
+                <strong className="text-amber-300">Book Key</strong>. Server
+                tidak dapat membaca catatan keuangan Anda.
               </span>
             </div>
 
             <div className="mt-6 flex flex-col gap-2.5">
               <button
                 type="button"
-                disabled={joinMutation.isPending}
+                disabled={joinMutation.isPending || isExpired}
                 onClick={() => joinMutation.mutate()}
                 className="nav-touch-item flex w-full items-center justify-center gap-2 rounded-full bg-cta-surface px-5 py-3 text-sm font-semibold text-cta-foreground transition-opacity hover:opacity-90 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary disabled:opacity-50"
               >
                 {joinMutation.isPending ? (
                   <>
                     <RefreshCw className="h-4 w-4 animate-spin" />
-                    Menyambungkan &amp; Menyinkronkan...
+                    Mengunduh &amp; Mendekripsi Data...
                   </>
                 ) : (
                   <>
                     <Users className="h-4 w-4" />
-                    Gabung ke Buku Ini
+                    Gabung ke Book Ini
                   </>
                 )}
               </button>

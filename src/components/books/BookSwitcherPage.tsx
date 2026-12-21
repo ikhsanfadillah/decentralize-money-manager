@@ -130,7 +130,7 @@ export const BookSwitcherPage: React.FC = () => {
           <div className="flex items-center justify-between gap-2">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[10px] font-medium text-muted-foreground backdrop-blur-sm">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              <span>Local-First · Offline · P2P Sync</span>
+              <span>Local-First · Offline · Sync Vault</span>
             </div>
 
             <button

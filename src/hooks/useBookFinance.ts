@@ -111,6 +111,21 @@ export function applyCrdtSyncedInvalidation(
     shouldInvalidateBudgets = true;
   }
 
+  if (tableSet.has("book_meta")) {
+    void queryClient.invalidateQueries({
+      queryKey: bookQueryKeys.allBooks,
+    });
+  }
+
+  if (tableSet.has("device_profile")) {
+    void queryClient.invalidateQueries({
+      queryKey: bookQueryKeys.peers(activeBookId),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: bookQueryKeys.monthlyReportsAll(activeBookId),
+    });
+  }
+
   if (shouldInvalidateBudgets) {
     void queryClient.invalidateQueries({
       queryKey: bookQueryKeys.budgetsAll(activeBookId),

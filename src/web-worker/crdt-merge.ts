@@ -4,9 +4,14 @@ import {
   MAX_REMOTE_BATCH_OPS,
   deterministicBudgetId,
   normalizeCategoryName,
+  nowIso8601,
   systemNowMs,
   validateIsoDate,
 } from "../lib/web-core";
+import type {
+  BookMetaOpRow,
+  DeviceProfileOpRow,
+} from "./sqlite/crdt-ops";
 import {
   TauriCommandError,
   type AccountRow,
@@ -318,12 +323,19 @@ export function mergeRemoteOplog(
       }
       localHlc = new HlcTimestamp(curWall, curCounter, localHlc.device_id);
 
-      // 1. Insert or ignore into crdt_oplog
+      // 1. Insert or mark synced in crdt_oplog (avoids echo push loops)
       tx.exec({
-        sql: `INSERT OR IGNORE INTO crdt_oplog (hlc_timestamp, table_name, row_id, payload_json, device_id)
-              VALUES (?1, ?2, ?3, ?4, ?5)`,
+        sql: `INSERT OR IGNORE INTO crdt_oplog (hlc_timestamp, table_name, row_id, payload_json, device_id, synced_to_vault)
+              VALUES (?1, ?2, ?3, ?4, ?5, 1)`,
         bind: [op.hlc_timestamp, op.table_name, op.row_id, op.payload_json, op.device_id],
       });
+      if (tx.changes() === 0) {
+        tx.exec({
+          sql: "UPDATE crdt_oplog SET synced_to_vault = 1 WHERE hlc_timestamp = ?1",
+          bind: [op.hlc_timestamp],
+        });
+        continue;
+      }
 
       // 2. LWW Check per table
       switch (op.table_name) {
@@ -542,6 +554,115 @@ export function mergeRemoteOplog(
               ],
             });
             changedTables.add("budgets");
+            appliedCount += 1;
+          }
+          break;
+        }
+
+        case "book_meta": {
+          let env: CrdtEnvelope<BookMetaOpRow>;
+          try {
+            env = JSON.parse(op.payload_json) as CrdtEnvelope<BookMetaOpRow>;
+          } catch {
+            throw new TauriCommandError("VALIDATION_ERROR", "Invalid book_meta payload JSON");
+          }
+          if (env.op !== "upsert") {
+            throw new TauriCommandError("VALIDATION_ERROR", `Unsupported CRDT op '${env.op}'`);
+          }
+          const row = env.row;
+          if (!row?.name?.trim() || row.updated_hlc !== op.hlc_timestamp) {
+            throw new TauriCommandError("VALIDATION_ERROR", "Invalid book_meta op payload");
+          }
+
+          const existingHlc = tx.selectValue(
+            "SELECT value FROM meta WHERE key = 'book_meta_hlc'",
+          ) as string | undefined;
+
+          const shouldApply = !existingHlc || op.hlc_timestamp > existingHlc;
+          if (shouldApply) {
+            tx.exec({
+              sql: `INSERT INTO meta (key, value) VALUES ('book_name', ?1)
+                    ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+              bind: [row.name.trim()],
+            });
+            if (row.kind && row.kind.trim()) {
+              tx.exec({
+                sql: `INSERT INTO meta (key, value) VALUES ('book_kind', ?1)
+                      ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+                bind: [row.kind.trim().toUpperCase()],
+              });
+            }
+            tx.exec({
+              sql: `INSERT INTO meta (key, value) VALUES ('book_meta_hlc', ?1)
+                    ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+              bind: [op.hlc_timestamp],
+            });
+            changedTables.add("book_meta");
+            appliedCount += 1;
+          }
+          break;
+        }
+
+        case "device_profile": {
+          let env: CrdtEnvelope<DeviceProfileOpRow>;
+          try {
+            env = JSON.parse(op.payload_json) as CrdtEnvelope<DeviceProfileOpRow>;
+          } catch {
+            throw new TauriCommandError(
+              "VALIDATION_ERROR",
+              "Invalid device_profile payload JSON",
+            );
+          }
+          if (env.op !== "upsert") {
+            throw new TauriCommandError("VALIDATION_ERROR", `Unsupported CRDT op '${env.op}'`);
+          }
+          const row = env.row;
+          if (
+            !row?.device_id?.trim() ||
+            !row?.device_name?.trim() ||
+            row.updated_hlc !== op.hlc_timestamp
+          ) {
+            throw new TauriCommandError(
+              "VALIDATION_ERROR",
+              "Invalid device_profile op payload",
+            );
+          }
+
+          const localDevId = tx.selectValue(
+            "SELECT value FROM meta WHERE key = 'device_id'",
+          ) as string | undefined;
+
+          const hlcKey = `device_profile_hlc:${row.device_id}`;
+          const existingHlc = tx.selectValue(
+            "SELECT value FROM meta WHERE key = ?1",
+            [hlcKey],
+          ) as string | undefined;
+
+          const shouldApply = !existingHlc || op.hlc_timestamp > existingHlc;
+          if (shouldApply) {
+            tx.exec({
+              sql: `INSERT INTO meta (key, value) VALUES (?1, ?2)
+                    ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+              bind: [hlcKey, op.hlc_timestamp],
+            });
+
+            if (row.device_id !== localDevId) {
+              tx.exec({
+                sql: `INSERT INTO sync_peers (node_id, device_id, last_seen_at, device_name)
+                      VALUES (?1, ?2, ?3, ?4)
+                      ON CONFLICT(node_id) DO UPDATE SET
+                         device_id = excluded.device_id,
+                         last_seen_at = excluded.last_seen_at,
+                         device_name = excluded.device_name`,
+                bind: [
+                  row.device_id,
+                  row.device_id,
+                  nowIso8601(),
+                  row.device_name.trim(),
+                ],
+              });
+            }
+            changedTables.add("device_profile");
             appliedCount += 1;
           }
           break;

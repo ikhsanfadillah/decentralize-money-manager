@@ -21,8 +21,8 @@ export const Route = createFileRoute("/books/$bookId/sync")({
         queryFn: () => tauriApi.listPeers(params.bookId),
       }),
       context.queryClient.ensureQueryData({
-        queryKey: bookQueryKeys.syncTopology(params.bookId),
-        queryFn: () => tauriApi.getSyncTopology(params.bookId),
+        queryKey: bookQueryKeys.syncStatus(params.bookId),
+        queryFn: () => tauriApi.getSyncStatus(params.bookId),
       }),
     ]);
   },
@@ -30,4 +30,3 @@ export const Route = createFileRoute("/books/$bookId/sync")({
   pendingComponent: RoutePendingView,
   errorComponent: RouteErrorView,
 });
-
