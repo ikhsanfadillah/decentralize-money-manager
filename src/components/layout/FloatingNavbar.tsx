@@ -1,12 +1,13 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
-  DollarSign,
   Home,
+  Plus,
   Target,
   TrendingUp,
+  Wallet,
 } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import * as React from "react";
 
 export interface FloatingNavbarProps {
@@ -19,6 +20,7 @@ export interface NavItemConfig {
   to:
     | "/books/$bookId/dashboard"
     | "/books/$bookId/transactions"
+    | "/books/$bookId/accounts"
     | "/books/$bookId/reports"
     | "/books/$bookId/budgets";
   label: string;
@@ -34,7 +36,7 @@ export const FloatingNavbar: React.FC<FloatingNavbarProps> = ({
   const location = useLocation();
   const shouldReduceMotion = useReducedMotion();
 
-  const leftNavItems: NavItemConfig[] = React.useMemo(
+  const navItems: NavItemConfig[] = React.useMemo(
     () => [
       {
         to: "/books/$bookId/dashboard",
@@ -48,12 +50,12 @@ export const FloatingNavbar: React.FC<FloatingNavbarProps> = ({
         icon: ArrowLeftRight,
         isActive: (p: string) => p.endsWith("/transactions"),
       },
-    ],
-    []
-  );
-
-  const rightNavItems: NavItemConfig[] = React.useMemo(
-    () => [
+      {
+        to: "/books/$bookId/accounts",
+        label: "Akun",
+        icon: Wallet,
+        isActive: (p: string) => p.endsWith("/accounts"),
+      },
       {
         to: "/books/$bookId/reports",
         label: "Laporan",
@@ -69,6 +71,8 @@ export const FloatingNavbar: React.FC<FloatingNavbarProps> = ({
     ],
     []
   );
+
+  const showFab = navItems.some((item) => item.isActive(location.pathname));
 
   const renderNavItem = (item: NavItemConfig) => {
     const Icon = item.icon;
@@ -129,33 +133,51 @@ export const FloatingNavbar: React.FC<FloatingNavbarProps> = ({
         duration: shouldReduceMotion ? 0.08 : 0.22,
         ease: [0.22, 1, 0.36, 1],
       }}
-      className={`pointer-events-none fixed inset-x-0 bottom-3.5 z-40 mx-auto flex w-[calc(100%-1.75rem)] max-w-md items-center justify-center sm:bottom-4 ${className}`}
+      className={`pointer-events-none fixed inset-x-0 bottom-3.5 z-40 mx-auto flex w-[calc(100%-1.75rem)] max-w-md flex-col items-end gap-3 sm:bottom-4 ${className}`}
     >
-      {/* Floating Capsule Dock with Centered Neutral CTA FAB (+) */}
-      <nav
-        aria-label="Navigasi Buku"
-        className="floating-navbar-pill pointer-events-auto grid w-full grid-cols-5 items-center gap-1 rounded-full border border-border/70 bg-dock/70 backdrop-blur-md px-2.5 py-1.5"
-      >
-        {leftNavItems.map(renderNavItem)}
-
-        {/* Center Action Button: Circular High-Contrast + FAB */}
-        <div className="flex items-center justify-center">
-          <button
+      {/* Floating Action Button (Add Transaction) — shown on core finance tabs */}
+      <AnimatePresence>
+        {showFab && (
+          <motion.button
+            key="fab-add-transaction"
             type="button"
             data-testid="fab-add-transaction"
             aria-label="Tambah Transaksi Baru"
             title="Tambah Transaksi Baru"
             onClick={onAddTransaction}
-            className="floating-navbar-fab group relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-cta-surface text-cta-foreground transition-transform duration-200 hover:scale-105 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            initial={
+              shouldReduceMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.85, y: 8 }
+            }
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={
+              shouldReduceMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.85, y: 8 }
+            }
+            transition={
+              shouldReduceMotion
+                ? { duration: 0.01 }
+                : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
+            }
+            className="floating-navbar-fab pointer-events-auto group relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-cta-surface text-cta-foreground transition-transform duration-200 hover:scale-105 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            <DollarSign
-              className="h-5 w-5 transition-transform duration-200 group-hover:rotate-90"
+            <Plus
+              className="h-6 w-6 transition-transform duration-200 group-hover:rotate-90"
               strokeWidth={2.4}
+              aria-hidden="true"
             />
-          </button>
-        </div>
+          </motion.button>
+        )}
+      </AnimatePresence>
 
-        {rightNavItems.map(renderNavItem)}
+      {/* Floating Capsule Dock (Home, Transaksi, Akun, Laporan, Anggaran) */}
+      <nav
+        aria-label="Navigasi Buku"
+        className="floating-navbar-pill pointer-events-auto grid w-full grid-cols-5 items-center gap-1 rounded-full border border-border/70 bg-dock/70 backdrop-blur-md px-2.5 py-1.5"
+      >
+        {navItems.map(renderNavItem)}
       </nav>
     </motion.div>
   );

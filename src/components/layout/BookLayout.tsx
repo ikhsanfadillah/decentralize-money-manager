@@ -138,7 +138,7 @@ export const BookLayout: React.FC<BookLayoutProps> = ({
         className="mx-auto w-full max-w-5xl flex-1 px-4 pt-4 sm:px-6 sm:pt-5"
         style={{
           paddingBottom:
-            "calc(6.5rem + env(safe-area-inset-bottom, 24px))",
+            "calc(10.5rem + env(safe-area-inset-bottom, 24px))",
         }}
       >
         <AnimatePresence mode="wait">
@@ -167,7 +167,7 @@ export const BookLayout: React.FC<BookLayoutProps> = ({
         </AnimatePresence>
       </main>
 
-      {/* Floating Pill Bottom Navigation Bar (Home, Transaksi, [+], Laporan, Anggaran) */}
+      {/* Floating Pill Bottom Navigation Bar (Home, Transaksi, Akun, Laporan, Anggaran) + Add Transaction FAB */}
       <FloatingNavbar
         bookId={bookId}
         onAddTransaction={() => setNewTransactionModalOpen(true)}

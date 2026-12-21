@@ -30,7 +30,10 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 describe("FloatingNavbar", () => {
-  it("renders the 4 navigation items and center neutral CTA FAB button with correct labels and accessibility attributes", () => {
+  it("renders the 5 navigation items including Akun in the center and a separate floating Add Transaction FAB", () => {
+    mockUseLocation.mockReturnValue({
+      pathname: "/books/book-123/dashboard",
+    });
     const onAdd = vi.fn();
     render(<FloatingNavbar bookId="book-123" onAddTransaction={onAdd} />);
 
@@ -38,17 +41,26 @@ describe("FloatingNavbar", () => {
     const nav = screen.getByRole("navigation", { name: "Navigasi Buku" });
     expect(nav).toBeInTheDocument();
 
-    // Verify 4 symmetric navigation items around the center FAB
-    expect(screen.getByText("Home")).toBeInTheDocument();
-    expect(screen.getByText("Transaksi")).toBeInTheDocument();
-    expect(screen.getByText("Laporan")).toBeInTheDocument();
-    expect(screen.getByText("Anggaran")).toBeInTheDocument();
+    // Verify 5 navigation items in order inside the nav pill
+    const navLinks = Array.from(nav.querySelectorAll("a"));
+    expect(navLinks.map((a) => a.textContent)).toEqual([
+      "Home",
+      "Transaksi",
+      "Akun",
+      "Laporan",
+      "Anggaran",
+    ]);
+    expect(navLinks[2]).toHaveAttribute("href", "/books/book-123/accounts");
 
-    // Verify the + FAB button
+    // Verify the floating + FAB sits outside the nav pill
     const fabButton = screen.getByTestId("fab-add-transaction");
     expect(fabButton).toBeInTheDocument();
+    expect(nav.contains(fabButton)).toBe(false);
     expect(fabButton).toHaveAttribute("aria-label", "Tambah Transaksi Baru");
     expect(fabButton.className).toContain("floating-navbar-fab");
+    expect(fabButton.className).toContain("pointer-events-auto");
+    expect(fabButton.className).toContain("h-14");
+    expect(fabButton.className).toContain("w-14");
     expect(fabButton.className).toContain("bg-cta-surface");
     expect(fabButton.className).toContain("text-cta-foreground");
 
@@ -57,21 +69,37 @@ describe("FloatingNavbar", () => {
     expect(onAdd).toHaveBeenCalledTimes(1);
   });
 
-  it("applies active styles and aria-current indicator to the active route item", () => {
+  it("applies active styles and aria-current indicator to the active route item including Akun", () => {
     mockUseLocation.mockReturnValue({
-      pathname: "/books/book-123/transactions",
+      pathname: "/books/book-123/accounts",
     });
 
     render(<FloatingNavbar bookId="book-123" onAddTransaction={vi.fn()} />);
 
-    const txLink = screen.getByText("Transaksi").closest("a");
-    expect(txLink).toHaveAttribute("href", "/books/book-123/transactions");
-    expect(txLink).toHaveAttribute("aria-current", "page");
-    expect(txLink?.className).toContain("text-foreground");
+    const accountsLink = screen.getByText("Akun").closest("a");
+    expect(accountsLink).toHaveAttribute("href", "/books/book-123/accounts");
+    expect(accountsLink).toHaveAttribute("aria-current", "page");
+    expect(accountsLink?.className).toContain("text-foreground");
 
     const homeLink = screen.getByText("Home").closest("a");
     expect(homeLink).not.toHaveAttribute("aria-current");
     expect(homeLink?.className).toContain("text-muted-foreground");
+
+    expect(screen.getByTestId("fab-add-transaction")).toBeInTheDocument();
+  });
+
+  it.each([
+    "/books/book-123/settings",
+    "/books/book-123/sync",
+    "/books/book-123/backup",
+    "/books/book-123/categories",
+  ])("hides the Add Transaction FAB on secondary route %s", (pathname) => {
+    mockUseLocation.mockReturnValue({ pathname });
+
+    render(<FloatingNavbar bookId="book-123" onAddTransaction={vi.fn()} />);
+
+    expect(screen.getByRole("navigation", { name: "Navigasi Buku" })).toBeInTheDocument();
+    expect(screen.queryByTestId("fab-add-transaction")).not.toBeInTheDocument();
   });
 
   it("uses Neutral Zinc capsule dock tokens on navigation container and links", () => {
