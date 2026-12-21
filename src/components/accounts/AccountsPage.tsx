@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -282,23 +282,13 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ bookId }) => {
     >
       {/* 1. Glass Header & Total Balance Summary */}
       <div className="glass-card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link
-            to="/books/$bookId/settings"
-            params={{ bookId }}
-            aria-label="Kembali ke Pengaturan"
-            className="nav-touch-item inline-flex h-8 shrink-0 items-center rounded-full border border-border bg-black/[0.04] dark:bg-white/[0.06] px-3 font-mono text-[11px] font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
-          >
-            ← Pengaturan
-          </Link>
-          <div className="min-w-0">
-            <h1 className="truncate text-sm font-bold tracking-tight text-foreground sm:text-base">
-              Rekening &amp; Dompet
-            </h1>
-            <p className="text-[11px] text-muted-foreground">
-              {activeRootAccounts.length} akun aktif tercatat
-            </p>
-          </div>
+        <div className="min-w-0">
+          <h1 className="truncate text-sm font-bold tracking-tight text-foreground sm:text-base">
+            Rekening &amp; Dompet
+          </h1>
+          <p className="text-[11px] text-muted-foreground">
+            {activeRootAccounts.length} akun aktif
+          </p>
         </div>
 
         <div className="text-right">
@@ -365,8 +355,8 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ bookId }) => {
                   data-testid={`account-row-${acc.id}`}
                   role="button"
                   tabIndex={0}
-                  title={`Lihat mutasi transaksi ${acc.name}`}
-                  aria-label={`Buka buku besar mutasi ${acc.name}`}
+                  title={`Ubah akun ${acc.name}`}
+                  aria-label={`Ubah akun ${acc.name}`}
                   onClick={() => handleStartEdit(acc)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
@@ -426,12 +416,12 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ bookId }) => {
         </div>
       </div>
 
-      {/* 4. Merged Accounts History Section (CRDT Contrast Note) */}
+      {/* 4. Merged Accounts History Section */}
       {mergedAccounts.length > 0 && (
         <div className="contrast-card overflow-hidden">
           <div className="border-b border-white/10 px-4 py-2.5">
             <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/70">
-              Rekening yang Digabungkan via CRDT ({mergedAccounts.length})
+              Riwayat Akun yang Digabungkan ({mergedAccounts.length})
             </h2>
           </div>
           <div className="divide-y divide-white/10">
@@ -505,7 +495,7 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ bookId }) => {
                     className="nav-touch-item flex w-full items-center justify-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 py-2 text-xs font-semibold text-primary hover:bg-primary/15 transition-colors"
                   >
                     <FileText className="h-3.5 w-3.5" />
-                    <span>Lihat Mutasi Transaksi</span>
+                    <span>Lihat Riwayat Transaksi</span>
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
@@ -534,9 +524,9 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ bookId }) => {
                     <div className="flex items-start gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3 text-[11px] text-rose-700 dark:text-rose-300">
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
                       <div className="space-y-0.5">
-                        <p className="font-semibold">Catatan Akuntansi: Saldo Negatif</p>
+                        <p className="font-semibold">Saldo Minus</p>
                         <p className="leading-tight opacity-90">
-                          Total pengeluaran melebihi saldo awal & pemasukan. Telusuri mutasi transaksi atau perbarui saldo awal di bawah.
+                          Pengeluaran melebihi saldo awal &amp; pemasukan. Cek riwayat transaksi atau perbarui saldo awal.
                         </p>
                       </div>
                     </div>
@@ -597,22 +587,20 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ bookId }) => {
 
               {/* Initial Balance */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label
-                    htmlFor="account-initial-balance"
-                    className="text-xs font-medium text-foreground"
-                  >
-                    Saldo Awal (Rp)
-                  </label>
-                  <span className="text-[10px] text-muted-foreground">
-                    Saldo saat akun ini pertama dicatat
-                  </span>
-                </div>
+                <label
+                  htmlFor="account-initial-balance"
+                  className="block text-xs font-medium text-foreground"
+                >
+                  Saldo Awal (Rp)
+                </label>
                 <CurrencyInput
                   id="account-initial-balance"
                   value={initialBalance}
                   onValueChange={(val) => setInitialBalance(val ?? 0)}
                 />
+                <p className="text-[11px] text-muted-foreground">
+                  Saldo saat akun ini pertama dicatat
+                </p>
               </div>
 
               {/* Destructive Action Trigger: Buka Confirm Drawer */}
@@ -767,7 +755,7 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ bookId }) => {
                   htmlFor="merge-source-account"
                   className="text-xs font-medium text-foreground"
                 >
-                  Akun Sumber (Akan Ditutup & Dinonaktifkan)
+                  Akun yang Ditutup
                 </label>
                 <select
                   id="merge-source-account"
@@ -788,7 +776,7 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ bookId }) => {
                   htmlFor="merge-target-account"
                   className="text-xs font-medium text-foreground"
                 >
-                  Akun Tujuan (Rekening Utama yang Menerima Saldo)
+                  Pindahkan Saldo ke
                 </label>
                 <select
                   id="merge-target-account"
@@ -805,9 +793,9 @@ export const AccountsPage: React.FC<AccountsPageProps> = ({ bookId }) => {
               </div>
 
               <div className="contrast-card p-3.5 text-xs text-amber-300">
-                <p className="font-semibold">Tindakan Permanen &amp; CRDT</p>
+                <p className="font-semibold">Tidak Dapat Dibatalkan</p>
                 <p className="mt-1 text-[11px] leading-relaxed text-white/75">
-                  Tindakan ini tidak dapat dibatalkan. Seluruh riwayat transaksi dari akun sumber akan digabungkan secara permanen ke akun tujuan dan otomatis diselaraskan antar perangkat.
+                  Semua transaksi dari akun yang ditutup akan pindah ke akun tujuan.
                 </p>
               </div>
             </div>

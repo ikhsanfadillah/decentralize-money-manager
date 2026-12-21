@@ -304,7 +304,7 @@ export const SmartMagicInputBar = React.forwardRef<
       setParseError(null);
       if (!ensureConfigured()) {
         setParseError(
-          "Atur API key terlebih dahulu melalui tombol Atur API Key di kanan atas."
+          "Atur layanan AI terlebih dahulu melalui tombol Atur Asisten AI di atas."
         );
         return;
       }
@@ -428,7 +428,7 @@ export const SmartMagicInputBar = React.forwardRef<
         data-testid="smart-magic-input-bar"
         className="space-y-4"
       >
-        {/* Header Row: Title + Provider / BYOK Action */}
+        {/* Setup AI Action */}
           {!activeConfig.isConfigured ? (
             <button
               type="button"
@@ -437,7 +437,7 @@ export const SmartMagicInputBar = React.forwardRef<
               className="nav-touch-item flex flex-1 w-full text-center justify-center min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-amber-700/50 bg-amber-500/15 px-3 text-xs font-semibold text-amber-800 hover:bg-amber-500/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:border-amber-400/50 dark:text-amber-300"
             >
               <KeyRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>Atur API Key AI Agent</span>
+              <span>Atur Asisten AI</span>
             </button>
           ) : null}
 
@@ -447,7 +447,7 @@ export const SmartMagicInputBar = React.forwardRef<
             htmlFor="magic-input-textarea"
             className="block text-xs font-medium text-foreground"
           >
-            Prompt
+            Kalimat Transaksi
           </label>
           <div className="relative">
             <textarea

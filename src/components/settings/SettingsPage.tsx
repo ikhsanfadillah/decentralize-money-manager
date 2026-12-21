@@ -124,7 +124,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
       });
       pushToast(
         purgeVault
-          ? "Book dihapus dari perangkat ini dan Sync Vault"
+          ? "Buku dihapus dari perangkat ini dan cloud"
           : "Buku berhasil dihapus dari perangkat ini",
         {
           variant: "info",
@@ -206,27 +206,27 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
 
   const syncBadgeMeta = React.useMemo(() => {
     if (syncStatus.vault_enabled === false) {
-      return { dotClass: "bg-zinc-400", label: "Lokal" };
+      return { dotClass: "bg-zinc-400", label: "Lokal saja" };
     }
     switch (syncStatus.state) {
       case "syncing":
-        return { dotClass: "bg-primary animate-pulse", label: "Sync" };
+        return { dotClass: "bg-primary animate-pulse", label: "Menyinkronkan" };
       case "connecting":
         return {
           dotClass: "bg-amber-400 animate-pulse",
           label: "Menghubungkan",
         };
       case "error":
-        return { dotClass: "bg-rose-400", label: "Kendala" };
+        return { dotClass: "bg-rose-400", label: "Ada kendala" };
       case "idle":
       default:
         if ((syncStatus.pending_ops ?? 0) > 0) {
           return {
             dotClass: "bg-amber-400",
-            label: `${syncStatus.pending_ops} Pending`,
+            label: `${syncStatus.pending_ops} belum terkirim`,
           };
         }
-        return { dotClass: "bg-emerald-400", label: "Sync Vault" };
+        return { dotClass: "bg-emerald-400", label: "Tersinkronisasi" };
     }
   }, [syncStatus]);
 
@@ -249,16 +249,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
         <h1 className="text-sm font-bold tracking-tight text-foreground sm:text-base">
           Pengaturan
         </h1>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Kelola buku keuangan, tampilan aplikasi, perangkat lokal, data buku,
-          sinkronisasi P2P, dan cadangan terenkripsi.
-        </p>
       </div>
 
-      {/* Grup 0: Buku Keuangan Aktif & Switch Book */}
+      {/* Grup 0: Buku Aktif & Ganti Buku */}
       <div className="space-y-2">
         <p className="px-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Buku Keuangan Aktif
+          Buku Aktif
         </p>
         <div className="glass-card overflow-hidden divide-y divide-border/70">
           <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
@@ -283,7 +279,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
                 <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
                   {activeBook
                     ? `Dibuat ${formatDateShort(activeBook.created_at)} · ${activeAccounts.length} akun · ${categories.length} kategori`
-                    : `ID: ${bookId}`}
+                    : `${activeAccounts.length} akun · ${categories.length} kategori`}
                 </p>
               </div>
             </div>
@@ -315,8 +311,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
                 </span>
                 <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
                   {allBooks.length > 1
-                    ? "Beralih ke buku lain atau lihat semua buku lokal"
-                    : "Lihat daftar buku lokal atau buat buku baru"}
+                    ? "Beralih ke buku lain atau lihat semua buku"
+                    : "Lihat daftar buku atau buat buku baru"}
                 </p>
               </div>
             </div>
@@ -387,10 +383,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
         </div>
       </div>
 
-      {/* Identitas Perangkat */}
+      {/* Nama Perangkat */}
       <div className="space-y-2">
         <p className="px-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Identitas Perangkat Lokal
+          Perangkat Ini
         </p>
         <div className="glass-card flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
@@ -398,22 +394,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
               <Laptop className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span
-                  data-testid="local-device-name"
-                  className="truncate text-xs font-semibold text-foreground sm:text-sm"
-                >
-                  {deviceIdentityQuery.data?.device_name ||
-                    (deviceIdentityQuery.isPending ? "\u00A0" : "Perangkat Ini")}
-                </span>
-                <span className="shrink-0 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                  Perangkat Ini
-                </span>
-              </div>
-              <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">
-                {deviceIdentityQuery.data?.device_id
-                  ? `ID: ${deviceIdentityQuery.data.device_id}`
-                  : "\u00A0"}
+              <span
+                data-testid="local-device-name"
+                className="block truncate text-xs font-semibold text-foreground sm:text-sm"
+              >
+                {deviceIdentityQuery.data?.device_name ||
+                  (deviceIdentityQuery.isPending ? "\u00A0" : "Perangkat Ini")}
+              </span>
+              <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                Nama ini tampil di perangkat lain saat sinkronisasi.
               </p>
             </div>
           </div>
@@ -429,13 +418,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
         </div>
       </div>
 
-      {/* Grup 1: Data Keuangan */}
+      {/* Grup 1: Data Buku */}
       <div className="space-y-2">
         <p className="px-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Data Keuangan Buku
+          Data Buku
         </p>
         <div className="glass-card overflow-hidden divide-y divide-border/70">
-          {/* 1. Accounts */}
+          {/* 1. Rekening & Dompet */}
           <Link
             to="/books/$bookId/accounts"
             params={{ bookId }}
@@ -446,7 +435,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
                 <Wallet className="h-4 w-4" strokeWidth={2.2} />
               </div>
               <span className="truncate text-xs font-semibold text-foreground sm:text-sm">
-                Accounts
+                Rekening &amp; Dompet
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -460,7 +449,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
             </div>
           </Link>
 
-          {/* 2. Categories */}
+          {/* 2. Kategori */}
           <Link
             to="/books/$bookId/categories"
             params={{ bookId }}
@@ -471,7 +460,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
                 <Tags className="h-4 w-4" strokeWidth={2.2} />
               </div>
               <span className="truncate text-xs font-semibold text-foreground sm:text-sm">
-                Categories
+                Kategori
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -482,7 +471,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
             </div>
           </Link>
 
-          {/* 3. Budgets */}
+          {/* 3. Anggaran */}
           <Link
             to="/books/$bookId/budgets"
             params={{ bookId }}
@@ -493,13 +482,13 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
                 <PieChart className="h-4 w-4" strokeWidth={2.2} />
               </div>
               <span className="truncate text-xs font-semibold text-foreground sm:text-sm">
-                Budgets
+                Anggaran
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {overBudgetCount > 0 ? (
                 <span className="rounded-full border border-rose-500/35 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-rose-600 dark:text-rose-400">
-                  {overBudgetCount} Over
+                  {overBudgetCount} Melewati Batas
                 </span>
               ) : (
                 <span className="rounded-full border border-border bg-black/[0.04] px-2 py-0.5 font-mono text-[10px] font-semibold text-foreground dark:bg-white/[0.06]">
@@ -512,10 +501,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
         </div>
       </div>
 
-      {/* Grup 2: Keamanan & Sinkronisasi P2P */}
+      {/* Grup 2: Sinkronisasi & Cadangan */}
       <div className="space-y-2">
         <p className="px-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Sinkronisasi &amp; Keamanan
+          Sinkronisasi &amp; Cadangan
         </p>
         <div className="glass-card overflow-hidden divide-y divide-border/70">
           {/* 4. Sinkronisasi Antar-Perangkat */}
@@ -540,14 +529,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
                 />
                 <span>{syncBadgeMeta.label}</span>
               </span>
-              <span className="rounded-full border border-border bg-black/[0.04] px-2 py-0.5 font-mono text-[10px] text-muted-foreground dark:bg-white/[0.06]">
-                P2P
-              </span>
               <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
             </div>
           </Link>
 
-          {/* 5. Cadangan Data Terenkripsi */}
+          {/* 5. Cadangkan & Pulihkan Data */}
           <Link
             to="/books/$bookId/backup"
             params={{ bookId }}
@@ -559,7 +545,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
                 <ShieldCheck className="h-4 w-4" strokeWidth={2.2} />
               </div>
               <span className="truncate text-xs font-semibold text-foreground sm:text-sm">
-                Cadangan Buku Terenkripsi
+                Cadangkan &amp; Pulihkan Data
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -569,7 +555,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
         </div>
       </div>
 
-      {/* Grup 3: Zona Berbahaya (Hapus Buku) */}
+      {/* Grup 3: Hapus Buku */}
       <div className="space-y-2">
         <p className="px-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
           Zona Berbahaya
@@ -577,11 +563,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
         <div className="glass-card flex flex-col md:flex-row md:items-center flex-wrap  justify-between gap-3 border-rose-500/25 px-4 py-3.5 sm:px-5">
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-foreground sm:text-sm">
-              Hapus Buku Keuangan Ini
+              Hapus Buku Ini
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Hapus permanen buku ini beserta seluruh transaksi dan anggarannya
-              dari perangkat ini.
+              {syncStatus.vault_enabled === false
+                ? "Hapus buku ini beserta seluruh transaksi dan anggarannya."
+                : "Hapus buku ini dari perangkat ini. Data di perangkat lain tetap aman."}
             </p>
           </div>
           <div className="">
@@ -605,7 +592,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
         activeAccountsCount={activeAccounts.length}
         categoriesCount={categories.length}
         totalBalance={totalBalance}
-        deviceId={deviceIdentityQuery.data?.device_id}
+        vaultEnabled={syncStatus.vault_enabled !== false}
         isEditModalOpen={isEditModalOpen}
         setIsEditModalOpen={setIsEditModalOpen}
         deviceNameInput={deviceNameInput}

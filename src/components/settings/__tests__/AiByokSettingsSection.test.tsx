@@ -87,7 +87,7 @@ describe("AiByokConfigDrawer Select Box & Auto-Fetch Models", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/2 model langsung dimuat dari API Gemini/i)
+        screen.getByText(/2 model siap dipilih dari Gemini/i)
       ).toBeInTheDocument();
     });
 
@@ -100,7 +100,7 @@ describe("AiByokConfigDrawer Select Box & Auto-Fetch Models", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/2 model langsung dimuat dari API DeepSeek/i)
+        screen.getByText(/2 model siap dipilih dari DeepSeek/i)
       ).toBeInTheDocument();
     });
 

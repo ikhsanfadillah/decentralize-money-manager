@@ -9,6 +9,7 @@ import { useUiStore } from "../../stores/ui-store";
 import { AiByokConfigDrawer } from "../ai/AiByokConfigDrawer";
 import { AiCopilotDrawer } from "../ai/AiCopilotDrawer";
 import { TransactionDialog } from "../transactions/TransactionDialog";
+import Logo from "../ui/Logo";
 import { FloatingNavbar } from "./FloatingNavbar";
 
 export interface BookLayoutProps {
@@ -67,23 +68,10 @@ export const BookLayout: React.FC<BookLayoutProps> = ({
             params={{ bookId }}
             className="flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            <svg
-              viewBox="0 0 32 32"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
+            <Logo
               className="h-8 w-8 shrink-0 text-foreground"
               aria-hidden="true"
-            >
-              <path
-                d="M3 13.5C3 8.80558 6.80558 5 11.5 5H13C14.1046 5 15 5.89543 15 7V24C15 25.1046 14.1046 26 13 26H7C4.79086 26 3 24.2091 3 22V13.5Z"
-                fill="currentColor"
-                fillOpacity="0.9"
-              />
-              <path
-                d="M17 12.5C17 7.80558 20.8056 4 25.5 4H27C28.1046 4 29 4.89543 29 6V19.5C29 24.1944 25.1944 28 20.5 28H19C17.8954 28 17 27.1046 17 26V12.5Z"
-                fill="currentColor"
-              />
-            </svg>
+            />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold leading-tight tracking-tight text-foreground sm:text-base">
                 Money Manager
@@ -100,8 +88,8 @@ export const BookLayout: React.FC<BookLayoutProps> = ({
               type="button"
               data-testid="navbar-ai-copilot-toggle"
               onClick={() => setCopilotOpen(true)}
-              aria-label="Buka Financial Assistant AI"
-              title="Financial Assistant AI (BYOK)"
+              aria-label="Buka Asisten AI"
+              title="Asisten AI"
               className={`nav-touch-item inline-flex h-10 items-center gap-1.5 rounded-full px-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary ${
                 isCopilotOpen
                   ? "border-transparent bg-cta-surface text-cta-foreground"
@@ -110,7 +98,7 @@ export const BookLayout: React.FC<BookLayoutProps> = ({
             >
               <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="hidden text-xs font-bold sm:inline">
-                AI Assistant
+                Asisten AI
               </span>
             </button>
 

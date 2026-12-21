@@ -108,10 +108,10 @@ export const WizardStepBudget: React.FC<WizardStepBudgetProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-xs font-bold text-foreground">
-                Smart Auto-Split Kategori
+                Bagi Anggaran Otomatis
               </p>
               <p className="text-[11px] text-muted-foreground">
-                Otomatis dibagi proporsional ke pos pengeluaran Anda
+                Dibagi otomatis ke setiap kategori pengeluaran
               </p>
             </div>
 

@@ -258,7 +258,7 @@ export const BudgetsPage: React.FC<BudgetsPageProps> = ({ bookId }) => {
                       </span>
                       {item.category_id === null && (
                         <span className="shrink-0 rounded-full border border-border bg-muted px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
-                          Semua Belanja
+                          Total Semua Pengeluaran
                         </span>
                       )}
                     </div>
@@ -362,7 +362,7 @@ export const BudgetsPage: React.FC<BudgetsPageProps> = ({ bookId }) => {
                     </span>
                   </div>
                   <div className="flex items-center justify-between border-t border-border pt-1.5 text-xs text-muted-foreground">
-                    <span>Realisasi Saat Ini:</span>
+                    <span>Sudah Terpakai:</span>
                     <span className="font-mono font-bold text-foreground">
                       {formatRupiah(budgetPendingDelete.spent)} (
                       {budgetPendingDelete.pct}%)

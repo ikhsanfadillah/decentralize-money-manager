@@ -16,6 +16,7 @@ export interface AiProviderPreset {
   recommendedModels: { id: string; label: string; supportsVision?: boolean }[];
   apiKeyPlaceholder: string;
   docsHint: string;
+  docsUrl?: string;
 }
 
 export interface AiProviderConfigItem {

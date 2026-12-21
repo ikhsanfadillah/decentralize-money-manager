@@ -159,8 +159,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ bookId }) => {
     }
     return {
       isAlert: false,
-      title: "Catatanmu hanya tersimpan di perangkat ini",
-      body: "Data keuanganmu tidak dikirim atau disimpan di server luar. Jika ingin mencatat bersama dari HP atau laptop lain, cukup sambungkan langsung lewat menu Sinkronisasi.",
+      title: "Catat keuanganmu kapan saja",
+      body: "Tekan tombol + di bawah untuk menambah pemasukan, pengeluaran, atau pindah saldo dengan cepat.",
     };
   }, [
     overBudgetCount,
@@ -500,7 +500,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ bookId }) => {
                   Belum ada anggaran bulanan
                 </p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  Tetapkan batas pengeluaran bulanan untuk memantau realisasi.
+                  Tetapkan batas pengeluaran bulanan.
                 </p>
                 <Link
                   to="/books/$bookId/budgets"

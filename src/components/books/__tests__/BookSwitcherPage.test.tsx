@@ -269,9 +269,9 @@ describe("BookSwitcherPage & BookSetupWizardDrawer", () => {
     expect(await screen.findByTestId("wizard-step-4")).toBeInTheDocument();
     expect(screen.getByText("Geser untuk Buat Buku")).toBeInTheDocument();
 
-    // Select Rp 5 Jt quick pill -> Smart Auto-Split section appears
+    // Select Rp 5 Jt quick pill -> automatic split section appears
     fireEvent.click(screen.getByTestId("wizard-budget-pill-5000000"));
-    expect(screen.getByText("Smart Auto-Split Kategori")).toBeInTheDocument();
+    expect(screen.getByText("Bagi Anggaran Otomatis")).toBeInTheDocument();
 
     // Now test clicking "Lewati Anggaran & Buat Buku" at Step 4 (keeps Step 2 accounts & Step 3 categories, skips budgets)
     fireEvent.click(screen.getByTestId("wizard-skip-btn"));

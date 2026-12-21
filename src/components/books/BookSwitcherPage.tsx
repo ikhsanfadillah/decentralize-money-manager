@@ -127,12 +127,7 @@ export const BookSwitcherPage: React.FC = () => {
       >
         {/* Top Utility Strip & Hero Header */}
         <header className="space-y-4 px-1">
-          <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[10px] font-medium text-muted-foreground backdrop-blur-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              <span>Local-First · Offline · Sync Vault</span>
-            </div>
-
+          <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={handleToggleTheme}
@@ -224,7 +219,7 @@ export const BookSwitcherPage: React.FC = () => {
             <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
               {booksQuery.error instanceof Error
                 ? booksQuery.error.message
-                : "Terjadi kendala saat membaca penyimpanan lokal perangkat."}
+                : "Terjadi kendala saat membuka daftar buku."}
             </p>
             <button
               type="button"
@@ -305,7 +300,7 @@ export const BookSwitcherPage: React.FC = () => {
                         )}
                         {!book.file_exists && (
                           <span className="shrink-0 rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                            File Lokal Hilang
+                            Belum Tersedia
                           </span>
                         )}
                       </div>

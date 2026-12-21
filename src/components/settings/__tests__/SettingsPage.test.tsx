@@ -106,9 +106,9 @@ describe("Settings, Sync, and Backup Pages", () => {
     expect(screen.getByTestId("btn-delete-book")).toBeInTheDocument();
     expect(screen.getByTestId("settings-cta-sync")).toBeInTheDocument();
     expect(screen.getByTestId("settings-cta-backup")).toBeInTheDocument();
-    expect(screen.getByText("Accounts")).toBeInTheDocument();
-    expect(screen.getByText("Categories")).toBeInTheDocument();
-    expect(screen.getByText("Budgets")).toBeInTheDocument();
+    expect(screen.getByText("Rekening & Dompet")).toBeInTheDocument();
+    expect(screen.getByText("Kategori")).toBeInTheDocument();
+    expect(screen.getByText("Anggaran")).toBeInTheDocument();
     expect(screen.getByTestId("local-device-name")).toBeInTheDocument();
     expect(screen.getByTestId("btn-edit-device-name")).toBeInTheDocument();
   });
@@ -129,7 +129,7 @@ describe("Settings, Sync, and Backup Pages", () => {
 
     fireEvent.click(screen.getByTestId("btn-rename-book"));
 
-    const input = await screen.findByLabelText("Nama Buku Keuangan Baru");
+    const input = await screen.findByLabelText("Nama Buku Baru");
     expect(input).toHaveValue("Kas Pribadi");
 
     // Submitting blank name does not call renameBook
@@ -144,7 +144,7 @@ describe("Settings, Sync, and Backup Pages", () => {
     await waitFor(() => {
       expect(renameSpy).toHaveBeenCalledWith(bookId, "Kas Keluarga");
       expect(
-        screen.queryByRole("heading", { name: "Ubah Nama Buku Keuangan" })
+        screen.queryByRole("heading", { name: "Ubah Nama Buku" })
       ).not.toBeInTheDocument();
     });
   });
@@ -212,7 +212,7 @@ describe("Settings, Sync, and Backup Pages", () => {
     fireEvent.click(screen.getByTestId("btn-switch-book"));
 
     expect(
-      await screen.findByRole("heading", { name: "Ganti Buku Keuangan" })
+      await screen.findByRole("heading", { name: "Ganti Buku" })
     ).toBeInTheDocument();
     expect(screen.getByTestId(`switch-book-item-${bookId}`)).toBeInTheDocument();
     expect(
@@ -288,13 +288,13 @@ describe("Settings, Sync, and Backup Pages", () => {
     );
 
     expect(await screen.findByText("Laptop Kantor Budi")).toBeInTheDocument();
-    expect(screen.getByText("ID: dev-0581")).toBeInTheDocument();
+    expect(screen.queryByText("ID: dev-0581")).not.toBeInTheDocument();
     expect(
       screen.getByTestId("btn-edit-alias-node-alpha-123456")
     ).toBeInTheDocument();
   });
 
-  it("renders SyncPage as an independent page for P2P synchronization", () => {
+  it("renders SyncPage without technical crypto notices", () => {
     render(
       <QueryClientProvider client={createQueryClient()}>
         <SyncPage bookId={bookId} />
@@ -303,21 +303,23 @@ describe("Settings, Sync, and Backup Pages", () => {
 
     expect(screen.getByText("Sinkronisasi Antar-Perangkat")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Buat Kode Undangan/i })
+      screen.getByRole("button", { name: /Buat Kode & QR/i })
     ).toBeInTheDocument();
     expect(screen.getByTestId("btn-manual-sync")).toBeInTheDocument();
+    expect(screen.queryByText(/AES-256-GCM/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Zero-Knowledge/i)).not.toBeInTheDocument();
   });
 
-  it("renders BackupPage as an independent page with encrypted backup form", () => {
+  it("renders BackupPage with plain-language labels", () => {
     render(
       <QueryClientProvider client={createQueryClient()}>
         <BackupPage bookId={bookId} />
       </QueryClientProvider>
     );
 
-    expect(screen.getByText("Cadangan Buku Terenkripsi")).toBeInTheDocument();
+    expect(screen.getByText("Cadangkan & Pulihkan Data")).toBeInTheDocument();
     expect(
-      screen.getByLabelText("Lokasi & Nama File Cadangan")
+      screen.getByLabelText(/Nama File Cadangan/)
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Kata Sandi Cadangan")).toBeInTheDocument();
     expect(screen.getByLabelText("Ulangi Kata Sandi")).toBeInTheDocument();

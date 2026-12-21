@@ -66,7 +66,7 @@ export const WizardStepBookName: React.FC<WizardStepBookNameProps> = ({
       </div>
     </div>
 
-    {/* Sync Vault vs Local-Only Book Option */}
+    {/* Local-Only Book Option */}
     {onLocalOnlyChange && (
       <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl border border-border/80 bg-black/[0.02] p-3 text-xs dark:bg-white/[0.04]">
         <input
@@ -78,12 +78,10 @@ export const WizardStepBookName: React.FC<WizardStepBookNameProps> = ({
         />
         <span className="leading-relaxed">
           <strong className="text-foreground">
-            Simpan lokal saja (Local-Only Book)
+            Simpan hanya di perangkat ini
           </strong>
           <span className="block text-[11px] text-muted-foreground">
-            Secara bawaan, Book baru otomatis dienkripsi &amp; disinkronkan ke
-            Sync Vault. Centang ini jika Anda ingin data hanya tersimpan di
-            perangkat ini.
+            Tidak disinkronkan ke perangkat lain.
           </span>
         </span>
       </label>
@@ -111,7 +109,7 @@ export const WizardStepBookName: React.FC<WizardStepBookNameProps> = ({
           <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-zinc-900 font-mono text-[10px] font-bold text-white dark:bg-zinc-800 dark:text-white">
             3
           </span>
-          <span>Atur target anggaran bulanan dengan Smart Auto-Split</span>
+          <span>Atur target anggaran bulanan secara otomatis</span>
         </li>
       </ul>
     </div>

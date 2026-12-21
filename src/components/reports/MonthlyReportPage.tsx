@@ -432,7 +432,7 @@ export const MonthlyReportPage: React.FC<MonthlyReportPageProps> = ({
                   {isBusinessBook ? "Modal & Prive" : "Transfer Antar-Buku"}
                 </span>
                 <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[10px] font-medium leading-none text-muted-foreground">
-                  {isBusinessBook ? "Ekuitas Usaha" : "Antar-Buku"}
+                  {isBusinessBook ? "Usaha" : "Antar-Buku"}
                 </span>
               </div>
               <div className="space-y-0.5 font-mono text-xs tabular-nums tracking-tight">
@@ -459,7 +459,7 @@ export const MonthlyReportPage: React.FC<MonthlyReportPageProps> = ({
               </div>
               <p className="truncate text-[11px] leading-normal text-muted-foreground">
                 {isBusinessBook
-                  ? "Mutasi modal & penarikan dana"
+                  ? "Modal masuk & penarikan dana"
                   : "Perpindahan dana antar-buku"}
               </p>
             </div>
@@ -584,7 +584,7 @@ export const MonthlyReportPage: React.FC<MonthlyReportPageProps> = ({
         >
           <div className="space-y-0.5 border-b border-border/70 px-4 py-3.5 sm:px-5">
             <h2 className="text-xs font-bold text-foreground sm:text-sm">
-              Mutasi Saldo Rekening
+              Perubahan Saldo Rekening
             </h2>
             <p className="text-xs leading-relaxed text-muted-foreground">
               Posisi saldo awal, arus masuk &amp; keluar, hingga saldo akhir bulan
@@ -690,9 +690,6 @@ export const MonthlyReportPage: React.FC<MonthlyReportPageProps> = ({
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="truncate font-semibold text-foreground">
                         {dev.device_name || `Perangkat ${dev.device_id}`}
-                      </span>
-                      <span className="rounded-full border border-border bg-black/[0.03] dark:bg-white/[0.06] px-2 py-0.5 font-mono text-[9px] text-muted-foreground shrink-0">
-                        ID: {dev.device_id.slice(0, 8)}
                       </span>
                     </div>
                     <span className="shrink-0 font-mono text-[11px] font-semibold text-primary">

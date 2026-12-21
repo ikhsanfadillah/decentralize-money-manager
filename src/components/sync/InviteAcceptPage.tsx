@@ -7,7 +7,6 @@ import {
   Clock,
   Cloud,
   RefreshCw,
-  ShieldCheck,
   Users,
 } from "lucide-react";
 import { tauriApi, type BookKind } from "../../lib/tauri-api";
@@ -73,7 +72,7 @@ export const InviteAcceptPage: React.FC<InviteAcceptPageProps> = ({
     let cancelled = false;
 
     if (!rawInput) {
-      pushToast("Link atau kode pairing tidak valid", {
+      pushToast("Link atau kode undangan tidak valid", {
         variant: "error",
       });
       void navigate({ to: "/" });
@@ -99,8 +98,8 @@ export const InviteAcceptPage: React.FC<InviteAcceptPageProps> = ({
         const msg =
           err instanceof Error
             ? err.message
-            : "Kode pairing tidak ditemukan atau sudah kedaluwarsa";
-        pushToast("Kode pairing tidak valid", {
+            : "Kode undangan tidak ditemukan atau sudah kedaluwarsa";
+        pushToast("Kode undangan tidak valid", {
           description: msg,
           variant: "error",
         });
@@ -139,7 +138,7 @@ export const InviteAcceptPage: React.FC<InviteAcceptPageProps> = ({
     },
     onSuccess: (meta) => {
       void queryClient.invalidateQueries({ queryKey: ["books"] });
-      pushToast(`Berhasil bergabung ke Book '${meta.name}'!`, {
+      pushToast(`Berhasil bergabung ke buku '${meta.name}'!`, {
         variant: "success",
       });
       void navigate({
@@ -149,8 +148,8 @@ export const InviteAcceptPage: React.FC<InviteAcceptPageProps> = ({
     },
     onError: (err: unknown) => {
       const msg =
-        err instanceof Error ? err.message : "Gagal memproses kode pairing";
-      pushToast("Gagal bergabung ke Book", {
+        err instanceof Error ? err.message : "Gagal memproses kode undangan";
+      pushToast("Gagal bergabung ke buku", {
         description: msg,
         variant: "error",
       });
@@ -169,7 +168,7 @@ export const InviteAcceptPage: React.FC<InviteAcceptPageProps> = ({
     if (!existingBook) return;
     try {
       await tauriApi.triggerManualSync(existingBook.id);
-      pushToast("Sinkronisasi Sync Vault selesai", { variant: "info" });
+      pushToast("Sinkronisasi selesai", { variant: "info" });
       void navigate({
         to: "/books/$bookId/dashboard",
         params: { bookId: existingBook.id },
@@ -185,7 +184,7 @@ export const InviteAcceptPage: React.FC<InviteAcceptPageProps> = ({
         <div className="glass-card flex flex-col items-center gap-3 px-8 py-6 text-muted-foreground">
           <RefreshCw className="h-7 w-7 animate-spin text-primary" />
           <p className="text-sm font-medium text-foreground">
-            Memvalidasi kode pairing...
+            Memeriksa kode undangan...
           </p>
         </div>
       </div>
@@ -202,7 +201,7 @@ export const InviteAcceptPage: React.FC<InviteAcceptPageProps> = ({
             </div>
 
             <span className="mb-2 inline-flex items-center rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-              Book Sudah Terdaftar
+              Buku Sudah Ada
             </span>
 
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
@@ -210,9 +209,8 @@ export const InviteAcceptPage: React.FC<InviteAcceptPageProps> = ({
             </h1>
 
             <p className="mt-2 text-sm text-muted-foreground">
-              Book keuangan ini sudah tersimpan di perangkat Anda. Anda dapat
-              langsung membukanya atau menarik pembaruan terbaru dari Sync
-              Vault.
+              Buku ini sudah ada di perangkat Anda. Langsung buka atau perbarui
+              datanya.
             </p>
 
             <div className="mt-6 flex w-full flex-col gap-3">
@@ -222,7 +220,7 @@ export const InviteAcceptPage: React.FC<InviteAcceptPageProps> = ({
                 className="nav-touch-item flex w-full items-center justify-center gap-2 rounded-full bg-cta-surface px-5 py-3 text-sm font-semibold text-cta-foreground transition-opacity hover:opacity-90 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
               >
                 <BookOpen className="h-4 w-4" />
-                Buka Book Sekarang
+                Buka Buku
               </button>
 
               <button
@@ -243,18 +241,15 @@ export const InviteAcceptPage: React.FC<InviteAcceptPageProps> = ({
                   <Cloud className="h-5 w-5" />
                 </div>
                 <div>
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-primary">
-                    Sync Vault · End-to-End Encrypted
-                  </span>
                   <h2 className="text-lg font-bold tracking-tight text-foreground">
-                    Gabung ke Book Keuangan
+                    Gabung ke Buku
                   </h2>
                 </div>
               </div>
             </div>
 
             <div className="rounded-2xl border border-primary/30 bg-primary/10 p-4">
-              <span className="text-xs text-muted-foreground">Nama Book:</span>
+              <span className="text-xs text-muted-foreground">Nama Buku:</span>
               <p className="mt-0.5 text-xl font-bold text-foreground">
                 {parsedPayload.book_name}
               </p>
@@ -276,21 +271,9 @@ export const InviteAcceptPage: React.FC<InviteAcceptPageProps> = ({
               ) : (
                 <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
                   <CheckCircle2 className="h-3 w-3" />
-                  <span>Token Pemulihan Permanen</span>
+                  <span>Link Permanen</span>
                 </div>
               )}
-            </div>
-
-            <div className="contrast-card mt-4 flex items-start gap-3 p-3.5 text-xs text-white/85">
-              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-zinc-950">
-                <ShieldCheck className="h-4 w-4" />
-              </div>
-              <span className="leading-relaxed">
-                Seluruh transaksi diunduh dari Sync Vault dan didekripsi lokal
-                di perangkat Anda menggunakan{" "}
-                <strong className="text-amber-300">Book Key</strong>. Server
-                tidak dapat membaca catatan keuangan Anda.
-              </span>
             </div>
 
             <div className="mt-6 flex flex-col gap-2.5">
@@ -303,12 +286,12 @@ export const InviteAcceptPage: React.FC<InviteAcceptPageProps> = ({
                 {joinMutation.isPending ? (
                   <>
                     <RefreshCw className="h-4 w-4 animate-spin" />
-                    Mengunduh &amp; Mendekripsi Data...
+                    Mengunduh Data...
                   </>
                 ) : (
                   <>
                     <Users className="h-4 w-4" />
-                    Gabung ke Book Ini
+                    Gabung ke Buku
                   </>
                 )}
               </button>

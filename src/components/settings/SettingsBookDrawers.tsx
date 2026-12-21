@@ -29,7 +29,7 @@ export interface SettingsBookDrawersProps {
   activeAccountsCount: number;
   categoriesCount: number;
   totalBalance: number;
-  deviceId: string | undefined;
+  vaultEnabled?: boolean;
 
   isEditModalOpen: boolean;
   setIsEditModalOpen: (open: boolean) => void;
@@ -62,7 +62,7 @@ export const SettingsBookDrawers: React.FC<SettingsBookDrawersProps> = ({
   activeAccountsCount,
   categoriesCount,
   totalBalance,
-  deviceId,
+  vaultEnabled = true,
   isEditModalOpen,
   setIsEditModalOpen,
   deviceNameInput,
@@ -111,7 +111,7 @@ export const SettingsBookDrawers: React.FC<SettingsBookDrawersProps> = ({
                 className="flex items-center gap-2 text-sm font-semibold text-foreground"
               >
                 <Laptop className="h-4 w-4 text-primary" />
-                <span>Ubah Nama Perangkat Ini</span>
+                <span>Ubah Nama Perangkat</span>
               </h3>
               <button
                 type="button"
@@ -129,7 +129,7 @@ export const SettingsBookDrawers: React.FC<SettingsBookDrawersProps> = ({
                   htmlFor="input-device-name"
                   className="mb-1.5 block text-xs font-medium text-muted-foreground"
                 >
-                  Nama Label Perangkat
+                  Nama Perangkat
                 </label>
                 <input
                   id="input-device-name"
@@ -141,9 +141,6 @@ export const SettingsBookDrawers: React.FC<SettingsBookDrawersProps> = ({
                   autoFocus
                   className="flex h-10 w-full rounded-xl border border-border bg-black/[0.04] px-3 py-2 text-base text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary dark:bg-white/[0.06]"
                 />
-                <p className="mt-1.5 text-[10px] text-muted-foreground">
-                  ID teknis ({deviceId}) tetap unik dan tidak berubah.
-                </p>
               </div>
 
               <div className="flex items-center justify-end gap-2 border-t border-border/70 pt-3">
@@ -184,10 +181,10 @@ export const SettingsBookDrawers: React.FC<SettingsBookDrawersProps> = ({
                   id="rename-book-drawer-title"
                   className="text-sm font-bold text-foreground"
                 >
-                  Ubah Nama Buku Keuangan
+                  Ubah Nama Buku
                 </DrawerTitle>
-                <DrawerDescription className="mt-0.5 text-xs text-muted-foreground">
-                  Perbarui nama buku catatan keuangan Anda.
+                <DrawerDescription className="sr-only">
+                  Masukkan nama baru untuk buku ini.
                 </DrawerDescription>
               </div>
               <button
@@ -206,7 +203,7 @@ export const SettingsBookDrawers: React.FC<SettingsBookDrawersProps> = ({
                   htmlFor="rename-book-name-input"
                   className="block text-xs font-medium text-foreground"
                 >
-                  Nama Buku Keuangan Baru
+                  Nama Buku Baru
                 </label>
                 <Input
                   id="rename-book-name-input"
@@ -261,9 +258,9 @@ export const SettingsBookDrawers: React.FC<SettingsBookDrawersProps> = ({
                   id="delete-book-confirm-desc"
                   className="mx-auto max-w-xs text-center text-xs text-muted-foreground"
                 >
-                  Secara bawaan, tindakan ini hanya menghapus Book dari
-                  perangkat ini (<strong>Leave Book</strong>). Data terenkripsi
-                  di Sync Vault tetap aman untuk perangkat lain.
+                  {vaultEnabled
+                    ? "Buku ini hanya dihapus dari perangkat ini. Data di perangkat lain yang terhubung tetap aman."
+                    : "Buku ini beserta seluruh transaksi dan anggarannya akan dihapus permanen."}
                 </DrawerDescription>
               </DrawerHeader>
 
@@ -289,25 +286,26 @@ export const SettingsBookDrawers: React.FC<SettingsBookDrawersProps> = ({
                 </div>
               </div>
 
-              {/* Explicit Purge Vault Opt-In (Q12-A) */}
-              <label className="mt-3 flex w-full cursor-pointer items-start gap-2.5 rounded-2xl border border-rose-500/30 bg-rose-500/[0.06] p-3 text-left">
-                <input
-                  type="checkbox"
-                  data-testid="checkbox-purge-vault"
-                  checked={purgeVaultChecked}
-                  onChange={(e) => setPurgeVaultChecked(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-rose-600"
-                />
-                <span className="text-[11px] leading-relaxed text-foreground">
-                  <strong className="text-rose-600 dark:text-rose-400">
-                    Hapus permanen juga dari Sync Vault (Purge Vault)
-                  </strong>
-                  <span className="block text-muted-foreground">
-                    Menghapus seluruh stream terenkripsi di server sehingga
-                    perangkat lain tidak bisa mengunduh Book ini lagi.
+              {/* Optional permanent delete across all devices (only when synced) */}
+              {vaultEnabled && (
+                <label className="mt-3 flex w-full cursor-pointer items-start gap-2.5 rounded-2xl border border-rose-500/30 bg-rose-500/[0.06] p-3 text-left">
+                  <input
+                    type="checkbox"
+                    data-testid="checkbox-purge-vault"
+                    checked={purgeVaultChecked}
+                    onChange={(e) => setPurgeVaultChecked(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-rose-600"
+                  />
+                  <span className="text-[11px] leading-relaxed text-foreground">
+                    <strong className="text-rose-600 dark:text-rose-400">
+                      Hapus permanen untuk semua perangkat
+                    </strong>
+                    <span className="block text-muted-foreground">
+                      Perangkat lain tidak bisa mengunduh buku ini lagi.
+                    </span>
                   </span>
-                </span>
-              </label>
+                </label>
+              )}
             </div>
           </div>
 
@@ -331,8 +329,10 @@ export const SettingsBookDrawers: React.FC<SettingsBookDrawersProps> = ({
               <span>
                 {isDeletingBook
                   ? "Menghapus..."
-                  : purgeVaultChecked
-                    ? "Hapus & Purge Vault"
+                  : vaultEnabled
+                    ? purgeVaultChecked
+                      ? "Hapus Permanen"
+                      : "Hapus dari Perangkat"
                     : "Hapus Buku"}
               </span>
             </button>
@@ -353,10 +353,10 @@ export const SettingsBookDrawers: React.FC<SettingsBookDrawersProps> = ({
                 id="switch-book-drawer-title"
                 className="text-sm font-bold text-foreground"
               >
-                Ganti Buku Keuangan
+                Ganti Buku
               </DrawerTitle>
-              <DrawerDescription className="mt-0.5 text-xs text-muted-foreground">
-                Pilih buku lain di perangkat ini atau buka daftar semua buku.
+              <DrawerDescription className="sr-only">
+                Pilih buku lain yang ingin dibuka.
               </DrawerDescription>
             </div>
             <button

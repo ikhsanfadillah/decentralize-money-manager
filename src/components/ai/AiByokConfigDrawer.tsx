@@ -1,12 +1,13 @@
 import * as React from "react";
 import {
   Check,
+  ChevronDown,
+  ExternalLink,
   Eye,
   EyeOff,
   KeyRound,
   Loader2,
   RefreshCw,
-  ShieldCheck,
   Sparkles,
   Trash2,
   X,
@@ -82,7 +83,9 @@ export const AiByokConfigDrawer: React.FC = () => {
     const resolved = resolveActiveAiConfig(useAiStore.getState().byok);
     if (!resolved.isConfigured) {
       if (!silent) {
-        pushToast("Masukkan API Key terlebih dahulu", { variant: "warning" });
+        pushToast("Masukkan kunci akses terlebih dahulu", {
+          variant: "warning",
+        });
       }
       return;
     }
@@ -97,11 +100,11 @@ export const AiByokConfigDrawer: React.FC = () => {
       if (!silent) {
         if (models.length > 0) {
           pushToast(
-            `${models.length} model ditemukan dari ${resolved.providerLabel}`,
+            `${models.length} model siap dipilih dari ${resolved.providerLabel}`,
             { variant: "success" }
           );
         } else {
-          pushToast("Tidak ada model yang dikembalikan oleh API", {
+          pushToast("Tidak ada model tersedia", {
             variant: "info",
           });
         }
@@ -200,20 +203,19 @@ export const AiByokConfigDrawer: React.FC = () => {
   const handleTestConnection = async () => {
     const resolved = resolveActiveAiConfig(byok);
     if (!resolved.isConfigured) {
-      pushToast("Masukkan API Key terlebih dahulu", { variant: "warning" });
+      pushToast("Masukkan kunci akses terlebih dahulu", { variant: "warning" });
       return;
     }
 
     setIsTesting(true);
     setTestResult(null);
     try {
-      const res = await testAiConnection(resolved);
+      await testAiConnection(resolved);
       setTestResult({
         ok: true,
-        message: `Terhubung ke ${resolved.providerLabel} (${resolved.model}) dalam ${res.latencyMs} ms.`,
+        message: `Berhasil terhubung ke ${resolved.providerLabel} dan siap digunakan.`,
       });
       pushToast(`Koneksi ${resolved.providerLabel} berhasil`, {
-        description: `Respons diterima dalam ${res.latencyMs} ms.`,
         variant: "success",
       });
     } catch (err: unknown) {
@@ -246,13 +248,13 @@ export const AiByokConfigDrawer: React.FC = () => {
           <div>
             <DrawerTitle className="flex items-center gap-2 text-sm font-bold text-foreground">
               <Sparkles className="h-4 w-4 text-primary" />
-              <span>Pengaturan AI Agent (BYOK)</span>
+              <span>Pengaturan Asisten AI</span>
             </DrawerTitle>
             <DrawerDescription
               id="ai-byok-drawer-desc"
               className="mt-0.5 text-xs text-muted-foreground"
             >
-              Pilih provider AI dan masukkan kunci API milik Anda sendiri.
+              Pilih layanan AI dan masukkan kunci akses Anda.
             </DrawerDescription>
           </div>
           <button
@@ -272,7 +274,7 @@ export const AiByokConfigDrawer: React.FC = () => {
               htmlFor="ai-byok-provider-select"
               className="block text-xs font-semibold text-foreground"
             >
-              Pilih Provider AI
+              Pilih Layanan AI
             </label>
             <select
               id="ai-byok-provider-select"
@@ -294,14 +296,25 @@ export const AiByokConfigDrawer: React.FC = () => {
                       className="bg-background text-foreground"
                     >
                       {p.label}
-                      {hasKey ? " (API Key tersimpan)" : ""}
+                      {hasKey ? " (Aktif)" : ""}
                     </option>
                   );
                 }
               )}
             </select>
-            <p className="text-[11px] text-muted-foreground">
-              {preset.docsHint}
+            <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+              <span>{preset.docsHint}</span>
+              {preset.docsUrl && (
+                <a
+                  href={preset.docsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline"
+                >
+                  <span>Ambil kunci</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              )}
             </p>
           </div>
 
@@ -313,21 +326,21 @@ export const AiByokConfigDrawer: React.FC = () => {
                 className="flex items-center gap-1.5 text-xs font-semibold text-foreground"
               >
                 <KeyRound className="h-3.5 w-3.5 text-primary" />
-                <span>API Key ({preset.shortLabel})</span>
+                <span>Kunci Akses ({preset.shortLabel})</span>
               </label>
               {currentConfig.apiKey.trim() && (
                 <button
                   type="button"
                   onClick={() => {
                     clearProviderApiKey(activeProvider);
-                    pushToast(`API Key ${preset.shortLabel} dihapus`, {
+                    pushToast(`Kunci akses ${preset.shortLabel} dihapus`, {
                       variant: "info",
                     });
                   }}
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-500 hover:underline"
                 >
                   <Trash2 className="h-3 w-3" />
-                  <span>Hapus Key</span>
+                  <span>Hapus</span>
                 </button>
               )}
             </div>
@@ -351,7 +364,7 @@ export const AiByokConfigDrawer: React.FC = () => {
                 type="button"
                 onClick={() => setShowKey((v) => !v)}
                 aria-label={
-                  showKey ? "Sembunyikan API Key" : "Tampilkan API Key"
+                  showKey ? "Sembunyikan kunci akses" : "Tampilkan kunci akses"
                 }
                 className="absolute right-2.5 inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
               >
@@ -364,109 +377,7 @@ export const AiByokConfigDrawer: React.FC = () => {
             </div>
           </div>
 
-          {/* 3. Model AI Select Box */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="ai-byok-model-select"
-                className="block text-xs font-semibold text-foreground"
-              >
-                Model AI
-              </label>
-              <button
-                type="button"
-                data-testid="ai-byok-refresh-models-btn"
-                disabled={isLoadingModels}
-                onClick={() => void executeFetchModels(false)}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`h-3 w-3 ${isLoadingModels ? "animate-spin" : ""}`}
-                />
-                <span>
-                  {isLoadingModels ? "Memuat Model..." : "Muat Ulang Model"}
-                </span>
-              </button>
-            </div>
-
-            <select
-              id="ai-byok-model-select"
-              data-testid="ai-byok-model-select"
-              value={currentConfig.model}
-              disabled={isLoadingModels && fetchedModels.length === 0}
-              onChange={(e) =>
-                updateProviderConfig(activeProvider, {
-                  model: e.target.value.replace(/^models\//, ""),
-                })
-              }
-              className="flex h-10 w-full rounded-xl border border-border bg-black/[0.03] px-3.5 py-2 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary disabled:opacity-60 dark:bg-white/[0.06]"
-            >
-              {modelOptions.map((m) => (
-                <option
-                  key={m.id}
-                  value={m.id}
-                  className="bg-background text-foreground"
-                >
-                  {m.label}
-                </option>
-              ))}
-            </select>
-
-            {fetchModelsError ? (
-              <p className="text-[11px] text-rose-500">{fetchModelsError}</p>
-            ) : fetchedModels.length > 0 ? (
-              <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
-                ✓ {fetchedModels.length} model langsung dimuat dari API{" "}
-                {preset.shortLabel}.
-              </p>
-            ) : (
-              <p className="text-[11px] text-muted-foreground">
-                {resolveActiveAiConfig(byok).isConfigured
-                  ? isLoadingModels
-                    ? `Mengambil daftar model dari ${preset.shortLabel}...`
-                    : `Menampilkan model bawaan ${preset.shortLabel}.`
-                  : "Masukkan API Key untuk memuat daftar model langsung dari server."}
-              </p>
-            )}
-          </div>
-
-          {/* 4. Base URL */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label
-                htmlFor="ai-byok-base-url-input"
-                className="block text-xs font-semibold text-foreground"
-              >
-                Endpoint Base URL
-              </label>
-              {currentConfig.baseUrl !== preset.defaultBaseUrl && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateProviderConfig(activeProvider, {
-                      baseUrl: preset.defaultBaseUrl,
-                    })
-                  }
-                  className="text-[11px] font-semibold text-primary hover:underline"
-                >
-                  Reset Default
-                </button>
-              )}
-            </div>
-            <Input
-              id="ai-byok-base-url-input"
-              value={currentConfig.baseUrl}
-              onChange={(e) =>
-                updateProviderConfig(activeProvider, {
-                  baseUrl: e.target.value,
-                })
-              }
-              placeholder={preset.defaultBaseUrl}
-              className="font-mono"
-            />
-          </div>
-
-          {/* 5. Connection Test Feedback */}
+          {/* 3. Connection Test Feedback */}
           {testResult && (
             <div
               data-testid="ai-byok-test-result"
@@ -485,20 +396,119 @@ export const AiByokConfigDrawer: React.FC = () => {
             </div>
           )}
 
-          {/* Privacy Guarantee Banner */}
-          <div className="flex items-start gap-2.5 rounded-2xl border border-border/80 bg-black/[0.02] p-3 text-[11px] text-muted-foreground dark:bg-white/[0.03]">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-            <div>
-              <p className="font-semibold text-foreground">
-                Privasi Lokal &amp; Keamanan P2P
-              </p>
-              <p className="mt-0.5 leading-relaxed">
-                Kunci API Anda disimpan khusus di perangkat ini dan{" "}
-                <strong className="text-foreground">tidak pernah</strong>{" "}
-                dimasukkan ke oplog sinkronisasi P2P maupun file cadangan buku.
-              </p>
+          {/* 4. Advanced Options (Collapsed by default) */}
+          <details className="group rounded-2xl border border-border/80 bg-black/[0.02] dark:bg-white/[0.03]">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
+              <span>Pengaturan Lanjutan (Opsional)</span>
+              <ChevronDown
+                className="h-4 w-4 transition-transform group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <div className="space-y-4 border-t border-border/70 px-3.5 py-3.5">
+              {/* Model AI Select Box */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="ai-byok-model-select"
+                    className="block text-xs font-semibold text-foreground"
+                  >
+                    Model AI
+                  </label>
+                  <button
+                    type="button"
+                    data-testid="ai-byok-refresh-models-btn"
+                    disabled={isLoadingModels}
+                    onClick={() => void executeFetchModels(false)}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`h-3 w-3 ${isLoadingModels ? "animate-spin" : ""}`}
+                    />
+                    <span>
+                      {isLoadingModels ? "Memuat..." : "Muat Ulang"}
+                    </span>
+                  </button>
+                </div>
+
+                <select
+                  id="ai-byok-model-select"
+                  data-testid="ai-byok-model-select"
+                  value={currentConfig.model}
+                  disabled={isLoadingModels && fetchedModels.length === 0}
+                  onChange={(e) =>
+                    updateProviderConfig(activeProvider, {
+                      model: e.target.value.replace(/^models\//, ""),
+                    })
+                  }
+                  className="flex h-10 w-full rounded-xl border border-border bg-black/[0.03] px-3.5 py-2 font-mono text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary disabled:opacity-60 dark:bg-white/[0.06]"
+                >
+                  {modelOptions.map((m) => (
+                    <option
+                      key={m.id}
+                      value={m.id}
+                      className="bg-background text-foreground"
+                    >
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+
+                {fetchModelsError ? (
+                  <p className="text-[11px] text-rose-500">{fetchModelsError}</p>
+                ) : fetchedModels.length > 0 ? (
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                    ✓ {fetchedModels.length} model siap dipilih dari{" "}
+                    {preset.shortLabel}.
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-muted-foreground">
+                    {resolveActiveAiConfig(byok).isConfigured
+                      ? isLoadingModels
+                        ? `Memuat daftar model ${preset.shortLabel}...`
+                        : `Menggunakan model bawaan ${preset.shortLabel}.`
+                      : "Masukkan kunci akses untuk memuat pilihan model terbaru."}
+                  </p>
+                )}
+              </div>
+
+              {/* Base URL */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor="ai-byok-base-url-input"
+                    className="block text-xs font-semibold text-foreground"
+                  >
+                    Alamat Server
+                  </label>
+                  {currentConfig.baseUrl !== preset.defaultBaseUrl && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateProviderConfig(activeProvider, {
+                          baseUrl: preset.defaultBaseUrl,
+                        })
+                      }
+                      className="text-[11px] font-semibold text-primary hover:underline"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+                <Input
+                  id="ai-byok-base-url-input"
+                  value={currentConfig.baseUrl}
+                  onChange={(e) =>
+                    updateProviderConfig(activeProvider, {
+                      baseUrl: e.target.value,
+                    })
+                  }
+                  placeholder={preset.defaultBaseUrl}
+                  className="font-mono"
+                />
+              </div>
             </div>
-          </div>
+          </details>
         </div>
 
         <DrawerFooter className="flex flex-row items-center justify-between gap-2 border-t border-border/70 px-5 py-3.5">
@@ -526,7 +536,7 @@ export const AiByokConfigDrawer: React.FC = () => {
             className="nav-touch-item inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-cta-surface px-4 text-xs font-bold text-cta-foreground transition-opacity hover:opacity-90"
           >
             <Check className="h-4 w-4" />
-            <span>Selesai &amp; Gunakan</span>
+            <span>Simpan &amp; Tutup</span>
           </button>
         </DrawerFooter>
       </DrawerContent>

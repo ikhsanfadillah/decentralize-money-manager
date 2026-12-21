@@ -11,29 +11,29 @@ import type {
 export const AI_PROVIDER_PRESETS: Record<AiProviderId, AiProviderPreset> = {
   gemini: {
     id: "gemini",
-    label: "Google Gemini API",
+    label: "Google Gemini",
     shortLabel: "Gemini",
     defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
     defaultModel: "gemini-3.8-flash",
     recommendedModels: [
       {
         id: "gemini-3.8-flash",
-        label: "Gemini 3.8 Flash (Terbaru & Vision)",
+        label: "Gemini 3.8 Flash (Cepat & Bisa Baca Foto Struk)",
         supportsVision: true,
       },
       {
         id: "gemini-3.1-pro",
-        label: "Gemini 3.1 Pro (Penalaran Mendalam)",
+        label: "Gemini 3.1 Pro (Analisis Lebih Lengkap)",
         supportsVision: true,
       },
     ],
     apiKeyPlaceholder: "AIzaSy...",
-    docsHint:
-      "Dapatkan API Key gratis/berbayar dari Google AI Studio (aistudio.google.com).",
+    docsHint: "Buat kunci akses gratis di Google AI Studio.",
+    docsUrl: "https://aistudio.google.com/apikey",
   },
   openai: {
     id: "openai",
-    label: "OpenAI API",
+    label: "OpenAI (ChatGPT)",
     shortLabel: "OpenAI",
     defaultBaseUrl: "https://api.openai.com/v1",
     defaultModel: "gpt-4o-mini",
@@ -45,7 +45,7 @@ export const AI_PROVIDER_PRESETS: Record<AiProviderId, AiProviderPreset> = {
       },
       {
         id: "gpt-4o",
-        label: "GPT-4o (Akurasi Tinggi & Vision)",
+        label: "GPT-4o (Akurat & Bisa Baca Foto Struk)",
         supportsVision: true,
       },
       {
@@ -55,44 +55,46 @@ export const AI_PROVIDER_PRESETS: Record<AiProviderId, AiProviderPreset> = {
       },
     ],
     apiKeyPlaceholder: "sk-proj-...",
-    docsHint: "Gunakan API Key dari platform.openai.com.",
+    docsHint: "Buat kunci akses di halaman OpenAI Platform.",
+    docsUrl: "https://platform.openai.com/api-keys",
   },
   deepseek: {
     id: "deepseek",
-    label: "DeepSeek API",
+    label: "DeepSeek",
     shortLabel: "DeepSeek",
     defaultBaseUrl: "https://api.deepseek.com",
     defaultModel: "deepseek-chat",
     recommendedModels: [
       {
         id: "deepseek-chat",
-        label: "DeepSeek-V3 Chat (Hemat & Cepat)",
+        label: "DeepSeek V3 (Hemat & Cepat)",
         supportsVision: false,
       },
       {
         id: "deepseek-reasoner",
-        label: "DeepSeek-R1 Reasoner (Penalaran Mendalam)",
+        label: "DeepSeek R1 (Analisis Lebih Lengkap)",
         supportsVision: false,
       },
     ],
     apiKeyPlaceholder: "sk-...",
-    docsHint: "Dapatkan API Key dari platform.deepseek.com.",
+    docsHint: "Buat kunci akses di halaman DeepSeek Platform.",
+    docsUrl: "https://platform.deepseek.com/api_keys",
   },
   groq: {
     id: "groq",
-    label: "Groq Cloud (LPU Cepat)",
+    label: "Groq",
     shortLabel: "Groq",
     defaultBaseUrl: "https://api.groq.com/openai/v1",
     defaultModel: "llama-3.3-70b-versatile",
     recommendedModels: [
       {
         id: "llama-3.3-70b-versatile",
-        label: "Llama 3.3 70B Versatile (Sangat Cepat)",
+        label: "Llama 3.3 70B (Sangat Cepat)",
         supportsVision: false,
       },
       {
         id: "meta-llama/llama-4-scout-17b-16e-instruct",
-        label: "Llama 4 Scout 17B (Mendukung Vision/Struk)",
+        label: "Llama 4 Scout (Bisa Baca Foto Struk)",
         supportsVision: true,
       },
       {
@@ -102,39 +104,40 @@ export const AI_PROVIDER_PRESETS: Record<AiProviderId, AiProviderPreset> = {
       },
     ],
     apiKeyPlaceholder: "gsk_...",
-    docsHint: "Dapatkan API Key berkecepatan tinggi dari console.groq.com.",
+    docsHint: "Buat kunci akses di Groq Console.",
+    docsUrl: "https://console.groq.com/keys",
   },
   openrouter: {
     id: "openrouter",
-    label: "OpenRouter / Custom / Ollama",
+    label: "OpenRouter / Server Kustom",
     shortLabel: "OpenRouter",
     defaultBaseUrl: "https://openrouter.ai/api/v1",
     defaultModel: "google/gemini-2.5-flash",
     recommendedModels: [
       {
         id: "google/gemini-2.5-flash",
-        label: "Google: Gemini 2.5 Flash (via OpenRouter)",
+        label: "Gemini 2.5 Flash (Cepat & Bisa Baca Foto Struk)",
         supportsVision: true,
       },
       {
         id: "anthropic/claude-3.5-sonnet",
-        label: "Anthropic: Claude 3.5 Sonnet",
+        label: "Claude 3.5 Sonnet (Akurat & Bisa Baca Foto Struk)",
         supportsVision: true,
       },
       {
         id: "deepseek/deepseek-chat",
-        label: "DeepSeek V3 Chat",
+        label: "DeepSeek V3 (Hemat)",
         supportsVision: false,
       },
       {
         id: "llama3.2",
-        label: "Ollama Lokal: llama3.2 (Base URL: http://localhost:11434/v1)",
+        label: "Ollama Lokal (llama3.2)",
         supportsVision: false,
       },
     ],
-    apiKeyPlaceholder: "sk-or-v1-... (atau 'ollama' untuk lokal)",
-    docsHint:
-      "Bisa digunakan untuk OpenRouter.ai, DeepSeek, atau Ollama lokal (ubah Base URL ke http://localhost:11434/v1).",
+    apiKeyPlaceholder: "sk-or-v1-...",
+    docsHint: "Buat kunci akses di OpenRouter.ai.",
+    docsUrl: "https://openrouter.ai/keys",
   },
 };
 

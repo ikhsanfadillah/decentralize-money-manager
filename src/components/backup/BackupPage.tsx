@@ -1,9 +1,10 @@
 import * as React from "react";
 import { Link } from "@tanstack/react-router";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, ShieldCheck, Upload } from "lucide-react";
 import { tauriApi } from "../../lib/tauri-api";
 import { isTauriRuntime } from "../../lib/platform";
+import { todayIsoDate } from "../../lib/utils";
 import { bookQueryKeys } from "../../hooks/useBookFinance";
 import { Input } from "../ui/input";
 import {
@@ -20,11 +21,31 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
   const isDesktop = isTauriRuntime();
   const queryClient = useQueryClient();
 
+  const booksQuery = useQuery({
+    queryKey: bookQueryKeys.allBooks,
+    queryFn: () => tauriApi.listBooks(),
+  });
+  const activeBookName = React.useMemo(
+    () => (booksQuery.data ?? []).find((b) => b.id === bookId)?.name ?? "",
+    [booksQuery.data, bookId]
+  );
+
   const [passphrase, setPassphrase] = React.useState("");
   const [confirmPassphrase, setConfirmPassphrase] = React.useState("");
+  const [hasEditedPath, setHasEditedPath] = React.useState(false);
   const [destinationPath, setDestinationPath] = React.useState(
-    `backup-${bookId.slice(0, 8)}.fmm.enc`
+    () => `cadangan-buku-${todayIsoDate()}.fmm.enc`
   );
+  React.useEffect(() => {
+    if (hasEditedPath || !activeBookName) return;
+    const slug = activeBookName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    if (slug) {
+      setDestinationPath(`cadangan-${slug}-${todayIsoDate()}.fmm.enc`);
+    }
+  }, [activeBookName, hasEditedPath]);
   const [lastExportedPath, setLastExportedPath] = React.useState<string | null>(
     null
   );
@@ -45,7 +66,7 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
       setLastExportedPath(savedPath);
       setPassphrase("");
       setConfirmPassphrase("");
-      pushToast("Cadangan terenkripsi berhasil diekspor", {
+      pushToast("Cadangan berhasil disimpan", {
         description: savedPath,
         variant: "success",
       });
@@ -93,22 +114,22 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
 
   const handleSlideConfirmBackup = async (): Promise<SlideConfirmResult> => {
     if (passphrase.length < 8) {
-      pushToast("Passphrase minimal harus 8 karakter", {
+      pushToast("Kata sandi minimal 8 karakter", {
         variant: "warning",
       });
       return { ok: false, message: "Kata sandi min. 8 karakter" };
     }
     if (passphrase !== confirmPassphrase) {
-      pushToast("Konfirmasi passphrase tidak cocok", {
+      pushToast("Konfirmasi kata sandi tidak cocok", {
         variant: "error",
       });
       return { ok: false, message: "Konfirmasi kata sandi tidak cocok" };
     }
     if (!destinationPath.trim()) {
-      pushToast("Lokasi file tujuan tidak boleh kosong", {
+      pushToast("Nama file cadangan tidak boleh kosong", {
         variant: "warning",
       });
-      return { ok: false, message: "Lokasi file tujuan wajib diisi" };
+      return { ok: false, message: "Nama file wajib diisi" };
     }
 
     try {
@@ -116,12 +137,12 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
       return { ok: true };
     } catch (err: unknown) {
       const msg =
-        err instanceof Error ? err.message : "Gagal mengekspor buku";
-      pushToast("Ekspor terenkripsi gagal", {
+        err instanceof Error ? err.message : "Gagal menyimpan cadangan";
+      pushToast("Cadangan gagal disimpan", {
         description: msg,
         variant: "error",
       });
-      return { ok: false, message: "Gagal Mengekspor Buku" };
+      return { ok: false, message: "Gagal Menyimpan Cadangan" };
     }
   };
 
@@ -139,10 +160,11 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
           </Link>
           <div className="min-w-0">
             <h1 className="text-sm font-bold tracking-tight text-foreground sm:text-base">
-              Cadangan Buku Terenkripsi
+              Cadangkan &amp; Pulihkan Data
             </h1>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Simpan salinan seluruh transaksi dan akun Anda ke dalam satu file cadangan aman yang dilindungi kata sandi.
+              Simpan salinan buku ini ke dalam satu file yang dilindungi kata
+              sandi.
             </p>
           </div>
         </div>
@@ -154,7 +176,7 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
             className="nav-touch-item inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-black/[0.04] px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted dark:bg-white/[0.06] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
           >
             <RefreshCw className="h-3.5 w-3.5 text-primary" />
-            <span>Buka Sync Vault →</span>
+            <span>Sinkronisasi →</span>
           </Link>
         </div>
       </div>
@@ -172,10 +194,11 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
             </div>
             <div>
               <h2 className="text-xs font-semibold text-foreground sm:text-sm">
-                Keamanan Cadangan Terenkripsi
+                Isi File Cadangan
               </h2>
               <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                File cadangan berisi seluruh transaksi, akun, anggaran, dan kategori dalam buku ini. File dienkripsi secara penuh dengan standar kriptografi modern.
+                Seluruh transaksi, rekening, anggaran, dan kategori dalam buku
+                ini disimpan ke dalam satu file.
               </p>
             </div>
           </div>
@@ -185,7 +208,8 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
               Penting Diingat:
             </p>
             <p className="mt-1 leading-relaxed text-white/75">
-              Tidak ada fitur &ldquo;Lupa Kata Sandi&rdquo; pada sistem terdesentralisasi. Pastikan Anda mengingat atau mencatat kata sandi yang digunakan untuk cadangan ini.
+              Simpan kata sandi ini baik-baik. Kata sandi yang lupa tidak dapat
+              direset.
             </p>
           </div>
 
@@ -208,12 +232,15 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
               htmlFor="export-dest-path"
               className="mb-1.5 block text-xs font-medium text-foreground"
             >
-              Lokasi & Nama File Cadangan
+              {isDesktop ? "Lokasi & Nama File Cadangan" : "Nama File Cadangan"}
             </label>
             <Input
               id="export-dest-path"
               value={destinationPath}
-              onChange={(e) => setDestinationPath(e.target.value)}
+              onChange={(e) => {
+                setHasEditedPath(true);
+                setDestinationPath(e.target.value);
+              }}
               placeholder={
                 isDesktop
                   ? "Contoh: C:\\backup\\buku-utama.fmm.enc"
@@ -222,17 +249,9 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
               className="font-mono"
             />
             <p className="mt-1.5 text-[10px] text-muted-foreground">
-              {isDesktop ? (
-                <>
-                  Format file dianjurkan menggunakan ekstensi{" "}
-                  <code>.fmm.enc</code>.
-                </>
-              ) : (
-                <>
-                  File terenkripsi <code>.fmm.enc</code> akan langsung diunduh ke
-                  perangkat Anda melalui browser.
-                </>
-              )}
+              {isDesktop
+                ? "Gunakan akhiran .fmm.enc."
+                : "File akan langsung diunduh ke perangkat Anda."}
             </p>
           </div>
 
@@ -295,9 +314,8 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
                   Pulihkan dari File Cadangan
                 </h2>
                 <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                  Unggah file cadangan terenkripsi (<code>.fmm.enc</code>) untuk
-                  memulihkan atau memindahkan buku ke penyimpanan OPFS browser
-                  ini.
+                  Unggah file cadangan (<code>.fmm.enc</code>) untuk memulihkan
+                  buku Anda.
                 </p>
               </div>
             </div>
@@ -349,11 +367,11 @@ export const BackupPage: React.FC<BackupPageProps> = ({ bookId }) => {
               />
               <span className="leading-relaxed">
                 <strong className="text-foreground">
-                  Impor sebagai salinan Book baru (ID &amp; Book Key baru)
+                  Simpan sebagai buku baru yang terpisah
                 </strong>
                 <span className="block text-[11px] text-muted-foreground">
-                  Jika tidak dicentang, pemulihan akan menggabungkan otomatis
-                  dengan data terbaru di Sync Vault (HLC LWW).
+                  Jika tidak dicentang, data akan digabungkan dengan buku yang
+                  sudah ada.
                 </span>
               </span>
             </label>

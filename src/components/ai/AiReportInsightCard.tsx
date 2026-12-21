@@ -144,17 +144,16 @@ export const AiReportInsightCard: React.FC<AiReportInsightCardProps> = ({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <h2 className="text-xs font-bold text-foreground sm:text-sm">
-                AI Financial Advisor &amp; Insight Anggaran
+                Saran Anggaran AI
               </h2>
               <span className="rounded-full border border-border bg-black/[0.04] px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground dark:bg-white/[0.06]">
                 {activeConfig.isConfigured
-                  ? `${activeConfig.providerLabel} · ${activeConfig.model}`
-                  : "BYOK"}
+                  ? activeConfig.providerLabel
+                  : "Belum Diatur"}
               </span>
             </div>
             <p className="truncate text-[11px] text-muted-foreground">
-              Evaluasi arus kas, deteksi anomali kategori, dan rekomendasi
-              anggaran {formatMonthLabel(month)}
+              Evaluasi arus kas dan saran anggaran {formatMonthLabel(month)}
             </p>
           </div>
         </div>
@@ -168,7 +167,7 @@ export const AiReportInsightCard: React.FC<AiReportInsightCardProps> = ({
               className="nav-touch-item inline-flex h-8 items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/15 px-3 text-xs font-semibold text-amber-600 dark:text-amber-300 hover:bg-amber-500/25"
             >
               <KeyRound className="h-3.5 w-3.5" />
-              <span>Atur API Key</span>
+              <span>Atur AI</span>
             </button>
           ) : (
             <button

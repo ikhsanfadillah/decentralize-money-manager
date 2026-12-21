@@ -631,47 +631,31 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                       <h3 className="mt-1 truncate text-base font-bold text-foreground">
                         {parsedPayload.book_name}
                       </h3>
-                      <p className="mt-0.5 font-mono text-xs text-muted-foreground">
-                        ID: {parsedPayload.book_id}
-                      </p>
                     </div>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 border-t border-border/70 pt-3 text-xs">
-                    <div>
-                      <span className="text-muted-foreground block text-[11px]">
-                        Masa Berlaku Undangan:
-                      </span>
-                      <span
-                        className={`font-semibold ${
-                          isExpired ? "text-rose-400" : "text-foreground"
-                        }`}
-                      >
-                        {parsedPayload.is_permanent
-                          ? "Permanen (Sync Vault)"
-                          : formatExpiryTime(parsedPayload.expires_at)}
-                      </span>
-                    </div>
-                    {parsedPayload.inviter_node_addr?.node_id && (
-                      <div>
-                        <span className="text-muted-foreground block text-[11px]">
-                          ID Perangkat Pengundang:
-                        </span>
-                        <span className="font-mono text-[11px] text-foreground truncate block">
-                          {parsedPayload.inviter_node_addr.node_id.slice(0, 16)}...
-                        </span>
-                      </div>
-                    )}
+                  <div className="mt-4 border-t border-border/70 pt-3 text-xs">
+                    <span className="text-muted-foreground block text-[11px]">
+                      Masa Berlaku Undangan:
+                    </span>
+                    <span
+                      className={`font-semibold ${
+                        isExpired ? "text-rose-400" : "text-foreground"
+                      }`}
+                    >
+                      {parsedPayload.is_permanent
+                        ? "Permanen"
+                        : formatExpiryTime(parsedPayload.expires_at)}
+                    </span>
                   </div>
                 </div>
 
-                {isExpired ? (
+                {isExpired && (
                   <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-600 dark:text-rose-300">
                     <p className="font-semibold">Masa Berlaku Habis</p>
                     <p className="mt-0.5 text-[11px]">
-                      Kode ini telah melewati batas waktu 10 menit. Silakan minta
-                      pemilik buku untuk membuka menu Sinkronisasi dan membuat
-                      undangan baru.
+                      Kode ini sudah kedaluwarsa. Minta pemilik buku membuka
+                      menu Sinkronisasi untuk membuat kode undangan baru.
                     </p>
                     <button
                       type="button"
@@ -684,14 +668,6 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                     >
                       Scan Ulang Kode Lain
                     </button>
-                  </div>
-                ) : (
-                  <div className="contrast-card p-3.5">
-                    <p className="text-xs text-white/80 leading-relaxed">
-                      {parsedPayload.is_permanent
-                        ? "Setelah bergabung, seluruh transaksi akan diunduh dan didekripsi lokal melalui Sync Vault (terenkripsi End-to-End)."
-                        : "Setelah bergabung, catatan transaksi buku ini akan disinkronkan secara peer-to-peer (P2P) antar perangkat."}
-                    </p>
                   </div>
                 )}
               </div>
@@ -818,7 +794,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
                         rows={3}
                         value={manualInput}
                         onChange={(e) => setManualInput(e.target.value)}
-                        placeholder="Masukkan kode 6 karakter (mis. Ab3kZ9), link pendek, atau token pemulihan..."
+                        placeholder="Masukkan kode 6 karakter atau tempel link undangan..."
                         className="mt-1.5 w-full rounded-xl border border-border bg-black/[0.03] dark:bg-white/[0.06] p-3 font-mono text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
                       />
                     </div>

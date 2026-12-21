@@ -124,20 +124,19 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <DrawerTitle className="truncate text-sm font-bold text-foreground">
-                  Financial Assistant
+                  Asisten AI
                 </DrawerTitle>
                 <span className="rounded-full border border-border bg-black/[0.04] px-2 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground dark:bg-white/[0.06]">
                   {activeConfig.isConfigured
-                    ? `${activeConfig.providerLabel} · ${activeConfig.model}`
-                    : "BYOK"}
+                    ? activeConfig.providerLabel
+                    : "Belum Diatur"}
                 </span>
               </div>
               <DrawerDescription
                 id="ai-copilot-drawer-desc"
                 className="truncate text-xs text-muted-foreground"
               >
-                Asisten pintar buku {bookName || "Keuangan"} (data lokal &amp;
-                aman)
+                Buku {bookName || "Keuangan"}
               </DrawerDescription>
             </div>
           </div>
@@ -146,8 +145,8 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({
             <button
               type="button"
               onClick={openByokSettings}
-              title="Pengaturan API Key (BYOK)"
-              aria-label="Pengaturan API Key"
+              title="Pengaturan Asisten AI"
+              aria-label="Pengaturan Asisten AI"
               className="nav-touch-item inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-black/[0.04] text-muted-foreground hover:bg-muted hover:text-foreground dark:bg-white/[0.06]"
             >
               <Settings2 className="h-4 w-4" />
@@ -179,11 +178,10 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({
           <div className="mx-5 mt-3 flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs">
             <div className="min-w-0">
               <p className="font-semibold text-amber-600 dark:text-amber-300">
-                API Key BYOK Belum Diatur
+                Asisten AI Belum Diatur
               </p>
               <p className="text-[11px] text-muted-foreground">
-                Pasang kunci API Google Gemini, OpenAI, Groq, atau OpenRouter
-                Anda terlebih dahulu.
+                Atur kunci akses layanan AI terlebih dahulu.
               </p>
             </div>
             <button
@@ -193,7 +191,7 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({
               className="nav-touch-item shrink-0 inline-flex items-center gap-1.5 rounded-full bg-cta-surface px-3 py-1.5 text-xs font-bold text-cta-foreground"
             >
               <KeyRound className="h-3.5 w-3.5" />
-              <span>Atur Key</span>
+              <span>Atur</span>
             </button>
           </div>
         )}
@@ -213,7 +211,7 @@ export const AiCopilotDrawer: React.FC<AiCopilotDrawerProps> = ({
                   Tanyakan Apa Saja Tentang Keuangan Buku Ini
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  AI Assistant dapat memeriksa saldo, mencari transaksi,
+                  Asisten AI dapat memeriksa saldo, mencari transaksi,
                   menganalisis laporan bulanan, hingga membuatkan draf transaksi
                   dan anggaran untuk Anda.
                 </p>

@@ -126,7 +126,7 @@ describe("DashboardPage contextual insight card", () => {
     });
   });
 
-  it("renders non-technical privacy fallback when net is zero with existing transactions and budgets", async () => {
+  it("renders helpful non-technical fallback when net is zero with existing transactions and budgets", async () => {
     const month = currentYearMonth();
     vi.spyOn(tauriApi, "listTransactions").mockResolvedValue({
       items: [sampleTransaction],
@@ -157,7 +157,7 @@ describe("DashboardPage contextual insight card", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("Catatanmu hanya tersimpan di perangkat ini")
+        screen.getByText("Catat keuanganmu kapan saja")
       ).toBeInTheDocument();
     });
     expect(screen.queryByText(/SQLite|Sync P2P/i)).not.toBeInTheDocument();

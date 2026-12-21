@@ -185,8 +185,8 @@ export const BudgetDialog: React.FC<BudgetDialogProps> = ({
               </DrawerTitle>
               <DrawerDescription className="text-xs text-muted-foreground">
                 {matchedExistingBudget
-                  ? "Perbarui batas belanja bulanan dan ambang peringatan dini"
-                  : "Tentukan batas pengeluaran bulanan dan ambang peringatan dini"}
+                  ? "Perbarui batas belanja bulanan Anda"
+                  : "Tentukan batas pengeluaran bulanan Anda"}
               </DrawerDescription>
             </div>
             <button
@@ -206,7 +206,7 @@ export const BudgetDialog: React.FC<BudgetDialogProps> = ({
                 htmlFor="budget-category-select"
                 className="text-xs font-medium text-foreground"
               >
-                Cakupan Kategori Pengeluaran
+                Berlaku untuk
               </label>
               <select
                 id="budget-category-select"
@@ -214,7 +214,7 @@ export const BudgetDialog: React.FC<BudgetDialogProps> = ({
                 className="flex h-10 w-full rounded-xl border border-border bg-black/[0.03] dark:bg-white/[0.06] px-3.5 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
               >
                 <option value="__ALL__">
-                  Semua pengeluaran (Total Pengeluaran Bulanan)
+                  Total Semua Pengeluaran
                 </option>
                 {expenseCategories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
@@ -253,7 +253,7 @@ export const BudgetDialog: React.FC<BudgetDialogProps> = ({
                   htmlFor="budget-threshold-input"
                   className="text-xs font-medium text-foreground"
                 >
-                  Ambang Batas Peringatan (%)
+                  Ingatkan Saat Terpakai (%)
                 </label>
                 <span className="text-[10px] text-muted-foreground">
                   Default: 80%

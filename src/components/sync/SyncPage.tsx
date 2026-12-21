@@ -133,8 +133,8 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
       });
       pushToast(
         updated.enabled
-          ? "Sync Vault diaktifkan — menyinkronkan data terenkripsi"
-          : "Book diubah ke mode Local-Only",
+          ? "Sinkronisasi diaktifkan"
+          : "Buku hanya disimpan di perangkat ini",
         { variant: updated.enabled ? "success" : "info" }
       );
     },
@@ -142,7 +142,7 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
       pushToast(
         err instanceof Error
           ? err.message
-          : "Gagal mengubah status Sync Vault",
+          : "Gagal mengubah status sinkronisasi",
         { variant: "error" }
       );
     },
@@ -154,7 +154,7 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
       void queryClient.invalidateQueries({
         queryKey: bookQueryKeys.syncStatus(bookId),
       });
-      pushToast("Book tetap berjalan dalam mode Local-Only", {
+      pushToast("Buku tetap hanya disimpan di perangkat ini", {
         variant: "info",
       });
     },
@@ -169,7 +169,7 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
       void queryClient.invalidateQueries({
         queryKey: bookQueryKeys.peers(bookId),
       });
-      pushToast("Sinkronisasi Sync Vault selesai", { variant: "success" });
+      pushToast("Sinkronisasi selesai", { variant: "success" });
     },
     onError: (err: unknown) => {
       pushToast(
@@ -187,11 +187,11 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
       void queryClient.invalidateQueries({
         queryKey: bookQueryKeys.syncStatus(bookId),
       });
-      pushToast("Sync Link & QR siap digunakan", { variant: "success" });
+      pushToast("Kode & QR siap digunakan", { variant: "success" });
     },
     onError: (err: unknown) => {
       pushToast(
-        err instanceof Error ? err.message : "Gagal membuat Sync Link",
+        err instanceof Error ? err.message : "Gagal membuat kode undangan",
         { variant: "error" }
       );
     },
@@ -254,7 +254,7 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
   const handleSavePasscode = async (e: React.FormEvent) => {
     e.preventDefault();
     setStoredVaultPasscode(passcodeInput);
-    pushToast("Kode akses Sync Vault disimpan", { variant: "success" });
+    pushToast("Kode akses disimpan", { variant: "success" });
     if (vaultEnabled) {
       manualSyncMutation.mutate();
     }
@@ -266,9 +266,8 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
     if (!vaultEnabled) {
       return {
         dotClass: "bg-zinc-400",
-        title: "Local-Only Book",
-        subtitle:
-          "Data hanya disimpan di perangkat ini dan tidak diunggah ke Sync Vault.",
+        title: "Hanya di Perangkat Ini",
+        subtitle: "Data tidak disinkronkan ke perangkat lain.",
       };
     }
     if (syncStatus.state === "syncing") {
@@ -277,8 +276,8 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
         title: "Menyinkronkan...",
         subtitle:
           pendingOps > 0
-            ? `Mengunggah ${pendingOps} perubahan terenkripsi ke Sync Vault...`
-            : "Memeriksa pembaruan terbaru dari Sync Vault...",
+            ? `Mengirim ${pendingOps} perubahan...`
+            : "Memeriksa pembaruan terbaru...",
       };
     }
     if (
@@ -287,20 +286,20 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
     ) {
       return {
         dotClass: "bg-amber-400",
-        title: "Butuh Kode Akses Server",
+        title: "Butuh Kode Akses",
         subtitle:
           syncStatus.error_message ||
-          "Masukkan kode akses Sync Vault untuk melanjutkan sinkronisasi.",
+          "Masukkan kode akses untuk melanjutkan sinkronisasi.",
       };
     }
     if (syncStatus.error_code === "OFFLINE") {
       return {
         dotClass: "bg-amber-400",
-        title: "Offline (Antrean Lokal)",
+        title: "Sedang Offline",
         subtitle:
           pendingOps > 0
-            ? `${pendingOps} perubahan tersimpan aman di perangkat dan otomatis terkirim saat online.`
-            : "Perangkat sedang offline. Perubahan akan diantrekan otomatis.",
+            ? `${pendingOps} perubahan akan dikirim otomatis saat online.`
+            : "Perubahan akan dikirim otomatis saat kembali online.",
       };
     }
     if (syncStatus.state === "error") {
@@ -309,15 +308,14 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
         title: "Kendala Sinkronisasi",
         subtitle:
           syncStatus.error_message ||
-          "Tidak dapat menghubungi Sync Vault. Akan mencoba ulang otomatis.",
+          "Gagal terhubung. Akan mencoba lagi otomatis.",
       };
     }
     if (pendingOps > 0) {
       return {
         dotClass: "bg-amber-400",
-        title: `Menunggu Sync (${pendingOps} Op)`,
-        subtitle:
-          "Perubahan lokal siap diunggah ke Sync Vault secara otomatis.",
+        title: `${pendingOps} perubahan menunggu dikirim`,
+        subtitle: "Perubahan akan dikirim secara otomatis.",
       };
     }
     return {
@@ -325,7 +323,7 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
       title: "Tersinkronisasi",
       subtitle: syncStatus.last_synced_at
         ? `Terakhir sinkron ${formatRelativeTime(syncStatus.last_synced_at)} (${formatDateTime(syncStatus.last_synced_at)})`
-        : "Sync Vault aktif dan siap menyinkronkan perangkat lain.",
+        : "Siap disinkronkan dengan perangkat lain.",
     };
   }, [vaultEnabled, syncStatus, pendingOps]);
 
@@ -346,8 +344,8 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
               Sinkronisasi Antar-Perangkat
             </h1>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Sinkronisasi asinkron terenkripsi End-to-End melalui Sync Vault —
-              perangkat tidak perlu online bersamaan.
+              Gunakan buku yang sama di HP dan laptop tanpa harus online
+              bersamaan.
             </p>
           </div>
         </div>
@@ -376,7 +374,7 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
             className="nav-touch-item inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-black/[0.04] px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted dark:bg-white/[0.06]"
           >
             <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-            <span>Cadangan File</span>
+            <span>Cadangkan</span>
           </Link>
         </div>
       </div>
@@ -394,13 +392,10 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
               </div>
               <div>
                 <h2 className="text-xs font-bold text-foreground sm:text-sm">
-                  Aktifkan Sync Vault Terenkripsi untuk Book Ini?
+                  Aktifkan Sinkronisasi untuk Buku Ini?
                 </h2>
                 <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                  Book lama ini masih berada di mode lokal. Aktifkan Sync Vault
-                  agar seluruh riwayat transaksi dienkripsi di perangkat Anda
-                  dan dicadangkan secara asinkron untuk sinkronisasi antar
-                  perangkat.
+                  Gunakan buku ini di HP atau laptop lain secara otomatis.
                 </p>
               </div>
             </div>
@@ -423,7 +418,7 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
               >
                 {toggleVaultMutation.isPending
                   ? "Mengaktifkan..."
-                  : "Aktifkan Sync Vault"}
+                  : "Aktifkan Sinkronisasi"}
               </button>
             </div>
           </div>
@@ -465,7 +460,7 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
                   type="button"
                   role="switch"
                   aria-checked={vaultEnabled}
-                  aria-label="Aktifkan Sync Vault"
+                  aria-label="Aktifkan sinkronisasi"
                   data-testid="toggle-vault-sync"
                   disabled={toggleVaultMutation.isPending}
                   onClick={() => toggleVaultMutation.mutate(!vaultEnabled)}
@@ -483,31 +478,19 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
                 </button>
               )}
             </div>
-
-            <div className="contrast-card flex items-start gap-2.5 p-3 text-[11px] text-white/85">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-              <p className="leading-relaxed">
-                <strong className="text-white">Strict Zero-Knowledge:</strong>{" "}
-                Seluruh Op dienkripsi AES-256-GCM menggunakan kunci turunan dari{" "}
-                <code className="text-amber-300">Book Key</code> di perangkat
-                Anda. Server Sync Vault tidak pernah melihat nama Book, saldo,
-                transaksi, maupun identitas perangkat.
-              </p>
-            </div>
           </div>
 
-          {/* Short 6-Char Pairing Code & QR Section */}
+          {/* Pairing Code & QR Section */}
           <div className="glass-card space-y-4 p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="flex items-center gap-2 text-xs font-bold text-foreground sm:text-sm">
                   <QrCode className="h-4 w-4 text-primary" />
-                  <span>Kode Pairing 6 Karakter (3 Menit)</span>
+                  <span>Hubungkan Perangkat Lain</span>
                 </h2>
                 <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                  Buat kode pendek 6 karakter (<code>A-Z</code>, <code>a-z</code>,{" "}
-                  <code>2-9</code>) atau QR ringkas untuk menyambungkan HP/Laptop
-                  lain. Berlaku 3 menit dan otomatis terhapus setelah dipakai.
+                  Buat kode atau QR sekali pakai untuk membuka buku ini di HP
+                  atau laptop lain. Berlaku 3 menit.
                 </p>
               </div>
 
@@ -524,7 +507,7 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
                     ? "Menyiapkan..."
                     : activeSyncLink
                       ? "Buat Kode Baru"
-                      : "Buat Kode Undangan / Sync Link"}
+                      : "Buat Kode & QR"}
                 </span>
               </button>
             </div>
@@ -578,7 +561,7 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
                     {activeSyncLink.pairing_code && (
                       <div className="flex flex-col items-center gap-1">
                         <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                          Ketik di Perangkat Lain (Peka Huruf Besar/Kecil)
+                          Ketik di perangkat lain (perhatikan huruf besar/kecil)
                         </span>
                         <div
                           data-testid="pairing-code-display"
@@ -651,16 +634,15 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
                           className="text-[11px] font-medium text-muted-foreground hover:text-foreground hover:underline"
                         >
                           {showRecoveryToken
-                            ? "Sembunyikan Token Pemulihan Permanen"
-                            : "Butuh cadangan jangka panjang? Token Pemulihan Permanen"}
+                            ? "Sembunyikan Link Darurat Permanen"
+                            : "Link Darurat Permanen"}
                         </button>
 
                         {showRecoveryToken && (
                           <div className="mt-2.5 flex flex-col items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
                             <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
-                              Token panjang ini bersifat <strong>permanen</strong>{" "}
-                              dan tidak melewati server pairing. Simpan di password
-                              manager jika Anda butuh pemulihan di masa depan.
+                              Siapa pun yang memiliki link ini dapat membuka
+                              buku ini. Simpan di tempat aman.
                             </p>
                             <button
                               type="button"
@@ -668,13 +650,13 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
                                 void handleCopyText(
                                   activeSyncLink.recovery_url ||
                                     activeSyncLink.token!,
-                                  "Link Pemulihan Permanen"
+                                  "Link Darurat"
                                 )
                               }
                               className="nav-touch-item inline-flex h-8 items-center gap-1.5 rounded-full border border-amber-500/40 bg-background/80 px-3.5 text-[11px] font-semibold text-foreground hover:bg-background"
                             >
                               <Copy className="h-3 w-3" />
-                              <span>Salin Link Pemulihan Permanen</span>
+                              <span>Salin Link Darurat</span>
                             </button>
                           </div>
                         )}
@@ -684,35 +666,22 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
                 ) : (
                   <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border py-6 text-center text-xs text-muted-foreground">
                     <EyeOff className="h-5 w-5" />
-                    <p>
-                      Kode &amp; QR disembunyikan otomatis demi privasi saat
-                      jendela tidak fokus.
-                    </p>
+                    <p>Kode &amp; QR disembunyikan otomatis demi privasi.</p>
                   </div>
                 )}
-
-                <div className="flex items-start gap-2 rounded-xl border border-border bg-black/[0.02] p-3 text-[11px] text-muted-foreground dark:bg-white/[0.03]">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                  <p className="leading-relaxed">
-                    Payload pairing dienkripsi lokal memakai kode 6 karakter
-                    sebelum disimpan sementara di server (3 menit). Server hanya
-                    melihat hash pencarian dan langsung menghapusnya setelah
-                    dipakai.
-                  </p>
-                </div>
               </div>
             )}
           </div>
         </div>
 
-        {/* Right Column: Contributing Devices + Optional Vault Passcode */}
+        {/* Right Column: Connected Devices + Optional Access Code */}
         <div className="space-y-4 lg:col-span-5">
-          {/* Contributing Devices List */}
+          {/* Connected Devices List */}
           <div className="glass-card space-y-3.5 p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-xs font-bold text-foreground sm:text-sm">
                 <Laptop className="h-4 w-4 text-primary" />
-                <span>Perangkat yang Berkontribusi</span>
+                <span>Perangkat Terhubung</span>
               </h2>
               <span className="rounded-full border border-border bg-black/[0.04] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground dark:bg-white/[0.06]">
                 {peers.length} Perangkat Lain
@@ -723,19 +692,17 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
               <div className="rounded-2xl border border-dashed border-border/80 bg-black/[0.02] p-5 text-center dark:bg-white/[0.02]">
                 <Info className="mx-auto h-5 w-5 text-muted-foreground" />
                 <p className="mt-2 text-xs font-medium text-foreground">
-                  Belum ada perangkat lain terdeteksi
+                  Belum ada perangkat lain terhubung
                 </p>
                 <p className="mt-1 text-[11px] text-muted-foreground">
-                  Bagikan Sync Link di samping ke HP atau laptop lain. Nama
-                  perangkat mereka akan muncul otomatis di sini dan di Laporan
-                  Bulanan.
+                  Buat kode atau QR di samping untuk menyambungkan HP atau
+                  laptop lain.
                 </p>
               </div>
             ) : (
               <div className="space-y-2">
                 {peers.map((peer) => {
                   const displayName = resolvePeerDisplayName(peer);
-                  const shortId = (peer.device_id || peer.node_id).slice(0, 8);
                   return (
                     <div
                       key={peer.node_id}
@@ -749,21 +716,18 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
                           <p className="truncate text-xs font-semibold text-foreground">
                             {displayName}
                           </p>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
-                            <span className="font-mono">ID: {shortId}</span>
-                            {peer.last_seen_at && (
-                              <span>
-                                · Aktif {formatRelativeTime(peer.last_seen_at)}
-                              </span>
-                            )}
-                          </div>
+                          {peer.last_seen_at && (
+                            <p className="mt-0.5 text-[10px] text-muted-foreground">
+                              Aktif {formatRelativeTime(peer.last_seen_at)}
+                            </p>
+                          )}
                         </div>
                       </div>
 
                       <button
                         type="button"
                         data-testid={`btn-edit-alias-${peer.node_id}`}
-                        aria-label={`Ubah alias ${displayName}`}
+                        aria-label={`Ubah nama ${displayName}`}
                         onClick={() => handleOpenAliasModal(peer)}
                         className="nav-touch-item inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-black/[0.04] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground dark:bg-white/[0.06]"
                       >
@@ -776,57 +740,49 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
             )}
           </div>
 
-          {/* Optional Vault Access Passcode Card (Hybrid mode) */}
-          {!isDesktop && (
+          {/* Access Code Card (shown only when required by server) */}
+          {!isDesktop && (needsPasscode || showPasscodeForm) && (
             <div className="glass-card space-y-3 p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-xs font-bold text-foreground sm:text-sm">
                   <KeyRound className="h-4 w-4 text-primary" />
-                  <span>Kode Akses Server Sync Vault</span>
+                  <span>Kode Akses Sinkronisasi</span>
                 </h2>
                 {!needsPasscode && (
                   <button
                     type="button"
-                    onClick={() => setShowPasscodeForm((v) => !v)}
+                    onClick={() => setShowPasscodeForm(false)}
                     className="text-[11px] font-medium text-primary hover:underline"
                   >
-                    {showPasscodeForm ? "Tutup" : "Atur (Opsional)"}
+                    Tutup
                   </button>
                 )}
               </div>
 
-              {needsPasscode || showPasscodeForm ? (
-                <form
-                  onSubmit={(e) => void handleSavePasscode(e)}
-                  className="space-y-2.5"
-                >
-                  <p className="text-[11px] leading-relaxed text-muted-foreground">
-                    Jika server Cloudflare Worker Anda mengaktifkan{" "}
-                    <code>SYNC_ACCESS_PASSCODE</code>, masukkan kode akses di
-                    sini (hanya disimpan lokal di browser ini).
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="password"
-                      value={passcodeInput}
-                      onChange={(e) => setPasscodeInput(e.target.value)}
-                      placeholder="Masukkan kode akses server..."
-                      className="h-9 flex-1 rounded-xl border border-border bg-black/[0.04] px-3 text-xs text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary dark:bg-white/[0.06]"
-                    />
-                    <button
-                      type="submit"
-                      className="nav-touch-item h-9 shrink-0 rounded-full bg-cta-surface px-4 text-xs font-semibold text-cta-foreground hover:opacity-90"
-                    >
-                      Simpan
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <p className="text-[11px] text-muted-foreground">
-                  Server saat ini berjalan dalam mode terbuka (tidak memerlukan
-                  kode akses tambahan).
+              <form
+                onSubmit={(e) => void handleSavePasscode(e)}
+                className="space-y-2.5"
+              >
+                <p className="text-[11px] leading-relaxed text-muted-foreground">
+                  Masukkan kode akses dari pengelola server untuk melanjutkan
+                  sinkronisasi.
                 </p>
-              )}
+                <div className="flex items-center gap-2">
+                  <input
+                    type="password"
+                    value={passcodeInput}
+                    onChange={(e) => setPasscodeInput(e.target.value)}
+                    placeholder="Masukkan kode akses..."
+                    className="h-10 flex-1 rounded-xl border border-border bg-black/[0.04] px-3 text-base text-foreground placeholder:text-muted-foreground/60 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary dark:bg-white/[0.06]"
+                  />
+                  <button
+                    type="submit"
+                    className="nav-touch-item h-10 shrink-0 rounded-full bg-cta-surface px-4 text-xs font-semibold text-cta-foreground hover:opacity-90"
+                  >
+                    Simpan
+                  </button>
+                </div>
+              </form>
             </div>
           )}
         </div>
@@ -867,7 +823,7 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
                   htmlFor="peer-alias-input"
                   className="mb-1.5 block text-xs font-medium text-muted-foreground"
                 >
-                  Nama Alias Lokal
+                  Nama Panggilan
                 </label>
                 <input
                   id="peer-alias-input"
@@ -877,7 +833,7 @@ export const SyncPage: React.FC<SyncPageProps> = ({ bookId }) => {
                   placeholder={editingPeer.device_name || "Contoh: HP Pasangan"}
                   maxLength={64}
                   autoFocus
-                  className="flex h-10 w-full rounded-xl border border-border bg-black/[0.04] px-3 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary dark:bg-white/[0.06]"
+                  className="flex h-10 w-full rounded-xl border border-border bg-black/[0.04] px-3 py-2 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary dark:bg-white/[0.06]"
                 />
               </div>
 

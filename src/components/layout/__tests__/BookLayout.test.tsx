@@ -81,6 +81,9 @@ describe("BookLayout Top Navbar", () => {
     const brandLink = screen.getByText("Money Manager").closest("a");
     expect(brandLink).toHaveAttribute("href", `/books/${bookId}/dashboard`);
 
+    const logoSvg = brandLink?.querySelector('svg[viewBox="26 -17 660 660"]');
+    expect(logoSvg).toBeInTheDocument();
+
     const aiCopilotBtn = screen.getByTestId("navbar-ai-copilot-toggle");
     expect(aiCopilotBtn).toBeInTheDocument();
 
