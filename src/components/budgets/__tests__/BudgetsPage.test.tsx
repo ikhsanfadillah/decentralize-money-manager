@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, act } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BudgetsPage } from "../BudgetsPage";
 import {
@@ -58,6 +58,16 @@ describe("BudgetsPage (Section 8.2 & 10.2)", () => {
       is_deleted: 0,
       updated_hlc: "1700000000000:00000002:dev1",
     },
+    {
+      id: "cat-bills",
+      name: "Tagihan",
+      normalized_name: "tagihan",
+      kind: "EXPENSE",
+      merged_into_id: null,
+      canonical_id: "cat-bills",
+      is_deleted: 0,
+      updated_hlc: "1700000000000:00000003:dev1",
+    },
   ];
 
   const initialBudgets: BudgetProgressItem[] = [
@@ -99,6 +109,19 @@ describe("BudgetsPage (Section 8.2 & 10.2)", () => {
       pct: 130,
       status: "OVER",
       updated_hlc: "1700000000000:00000003:dev1",
+    },
+    {
+      id: "b-bills",
+      category_id: "cat-bills",
+      category_name: "Tagihan",
+      period: "MONTHLY",
+      amount_limit: 2_000_000,
+      alert_threshold_pct: 80,
+      spent: 400_000,
+      remaining: 1_600_000,
+      pct: 20,
+      status: "OK",
+      updated_hlc: "1700000000000:00000004:dev1",
     },
   ];
 
@@ -150,12 +173,21 @@ describe("BudgetsPage (Section 8.2 & 10.2)", () => {
       expect(screen.getByText("Total Pengeluaran")).toBeInTheDocument();
     });
 
+    // Auto-total card ignores stale legacy manual row (5jt) and sums category budgets (1.5jt + 500rb + 2jt = 4jt)
+    const autoTotalCard = screen.getByTestId("auto-total-budget-card");
+    expect(autoTotalCard).toHaveTextContent("Otomatis · 3 kategori");
+    expect(autoTotalCard).toHaveTextContent("4.000.000");
+    expect(autoTotalCard).toHaveTextContent("2.325.000");
+    expect(autoTotalCard).not.toHaveTextContent("5.000.000");
+    expect(autoTotalCard).not.toHaveAttribute("role", "button");
+
     // Verify icon-only status indicators keep accessible labels and distinct semantic colors
-    const okLabel = screen.getByTestId("budget-status-label-OK");
-    expect(okLabel).toHaveAttribute("aria-label", "Aman (Ok)");
-    expect(okLabel).toHaveTextContent("");
-    expect(okLabel.querySelector("svg")).toBeInTheDocument();
-    expect(okLabel.className).toContain("text-emerald-600");
+    const okLabels = screen.getAllByTestId("budget-status-label-OK");
+    expect(okLabels.length).toBeGreaterThanOrEqual(1);
+    expect(okLabels[0]).toHaveAttribute("aria-label", "Aman (Ok)");
+    expect(okLabels[0]).toHaveTextContent("");
+    expect(okLabels[0].querySelector("svg")).toBeInTheDocument();
+    expect(okLabels[0].className).toContain("text-emerald-600");
 
     const warningLabel = screen.getByTestId("budget-status-label-WARNING");
     expect(warningLabel).toHaveAttribute("aria-label", "Peringatan (Warning)");
@@ -168,6 +200,32 @@ describe("BudgetsPage (Section 8.2 & 10.2)", () => {
     expect(overLabel).toHaveTextContent("");
     expect(overLabel.querySelector("svg")).toBeInTheDocument();
     expect(overLabel.className).toContain("text-rose-500");
+  });
+
+  it("does not allow manually creating a Total Pengeluaran budget in BudgetDialog", async () => {
+    vi.spyOn(tauriApi, "getBudgetProgress").mockResolvedValue([initialBudgets[1]]);
+    const queryClient = createTestQueryClient();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <BudgetsPage bookId={bookId} />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Makan & Minum")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Atur Anggaran Baru" }));
+
+    const select = await screen.findByLabelText("Kategori Pengeluaran");
+    expect(select).toHaveValue("cat-transport"); // defaults to first unbudgeted category
+    expect(
+      screen.queryByRole("option", { name: /Total Semua Pengeluaran/i })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Total Pengeluaran dihitung otomatis/i)
+    ).toBeInTheDocument();
   });
 
   it("automatically refetches budget progress when crdt:synced arrives with transactions for active bookId", async () => {

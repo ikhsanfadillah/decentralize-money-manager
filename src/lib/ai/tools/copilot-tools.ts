@@ -192,7 +192,7 @@ export const COPILOT_TOOL_DECLARATIONS: ToolFunctionDeclaration[] = [
               category_name: {
                 type: "string",
                 description:
-                  "Nama kategori pengeluaran, atau gunakan 'Total Pengeluaran' untuk batas total seluruh belanja bulanan",
+                  "Nama kategori pengeluaran (jangan gunakan 'Total Pengeluaran', karena total anggaran dihitung otomatis dari semua kategori)",
               },
               amount_limit: {
                 type: "number",
@@ -608,30 +608,26 @@ async function handleProposeBudgets(
     const rawCatName =
       typeof item.category_name === "string"
         ? item.category_name.trim()
-        : "Total Pengeluaran";
+        : "";
+    if (!rawCatName) continue;
     const normName = normalizeLookupText(rawCatName);
     const isTotalBudget =
       normName === "all" ||
       normName === "semua" ||
       normName.includes("totalpengeluaran") ||
       normName.includes("semuabelanja");
+    if (isTotalBudget) continue;
 
-    let category_id: string | null = null;
-    let category_name = "Total Pengeluaran";
-
-    if (!isTotalBudget) {
-      const matched = matchCategoryByName(
-        categories,
-        "EXPENSE",
-        rawCatName
-      );
-      if (matched.matched) {
-        category_id = matched.matched.id;
-        category_name = matched.matched.name;
-      } else {
-        category_name = rawCatName;
-      }
-    }
+    const matched = matchCategoryByName(
+      categories,
+      "EXPENSE",
+      rawCatName
+    );
+    const category_id: string | null = matched.matched
+      ? matched.matched.id
+      : null;
+    const category_name = matched.matched ? matched.matched.name : rawCatName;
+    if (!category_id) continue;
 
     const thresholdRaw = Number(item.alert_threshold_pct ?? 80);
     const alert_threshold_pct = Number.isFinite(thresholdRaw)

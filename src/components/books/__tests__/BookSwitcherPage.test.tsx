@@ -400,14 +400,12 @@ describe("BookSwitcherPage & BookSetupWizardDrawer", () => {
         });
         // 7 default categories
         expect(upsertCategorySpy).toHaveBeenCalledTimes(7);
-        // 1 Total Budget + 5 Expense Category Auto-Split Budgets = 6 upsertBudget calls
-        expect(upsertBudgetSpy).toHaveBeenCalledTimes(6);
-        expect(upsertBudgetSpy).toHaveBeenCalledWith("book-full-setup", {
-          category_id: null,
-          period: "MONTHLY",
-          amount_limit: 5_000_000,
-          alert_threshold_pct: 80,
-        });
+        // 5 Expense Category Auto-Split Budgets (no redundant manual total row!)
+        expect(upsertBudgetSpy).toHaveBeenCalledTimes(5);
+        expect(upsertBudgetSpy).not.toHaveBeenCalledWith(
+          "book-full-setup",
+          expect.objectContaining({ category_id: null })
+        );
         expect(mockNavigate).toHaveBeenCalledWith({
           to: "/books/$bookId/dashboard",
           params: { bookId: "book-full-setup" },

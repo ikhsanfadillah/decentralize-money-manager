@@ -376,18 +376,20 @@ pub fn get_monthly_report_in_conn(
     let daily_burn_rate = operational_expense / (elapsed_days.max(1) as i64);
     let projected_month_expense = daily_burn_rate.saturating_mul(days_in_month as i64);
 
-    // Budget ceiling for month (use Total Pengeluaran budget if set, otherwise sum of category budgets)
+    // Budget ceiling for month (auto-sum of category budgets; fall back to legacy manual Total Pengeluaran only if none exist)
     let budget_progress = get_budget_progress_in_conn(conn, &trimmed_month)?;
-    let total_budget_limit = if let Some(all_b) =
-        budget_progress.iter().find(|b| b.category_id.is_none())
-    {
-        Some(all_b.amount_limit)
-    } else if !budget_progress.is_empty() {
+    let category_budgets: Vec<_> = budget_progress
+        .iter()
+        .filter(|b| b.category_id.is_some())
+        .collect();
+    let total_budget_limit = if !category_budgets.is_empty() {
         Some(
-            budget_progress
+            category_budgets
                 .iter()
                 .fold(0i64, |acc, b| acc.saturating_add(b.amount_limit)),
         )
+    } else if let Some(all_b) = budget_progress.iter().find(|b| b.category_id.is_none()) {
+        Some(all_b.amount_limit)
     } else {
         None
     };

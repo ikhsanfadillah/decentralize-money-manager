@@ -412,12 +412,7 @@ export const BookSetupWizardDrawer: React.FC<BookSetupWizardDrawerProps> = ({
       }
 
       if (maxSeededStep >= 4 && totalBudget !== null && totalBudget > 0) {
-        await tauriApi.upsertBudget(createdBook.id, {
-          category_id: null,
-          period: "MONTHLY",
-          amount_limit: totalBudget,
-          alert_threshold_pct: 80,
-        });
+        let seededCategoryBudgetCount = 0;
 
         if (isAutoSplitEnabled) {
           for (const expCat of activeAutoSplitCategories) {
@@ -439,7 +434,19 @@ export const BookSetupWizardDrawer: React.FC<BookSetupWizardDrawerProps> = ({
               amount_limit: catLimit,
               alert_threshold_pct: 80,
             });
+            seededCategoryBudgetCount += 1;
           }
+        }
+
+        // Only save a manual total budget row if no per-category budgets were seeded;
+        // otherwise Total Pengeluaran is calculated automatically from all category budgets.
+        if (seededCategoryBudgetCount === 0) {
+          await tauriApi.upsertBudget(createdBook.id, {
+            category_id: null,
+            period: "MONTHLY",
+            amount_limit: totalBudget,
+            alert_threshold_pct: 80,
+          });
         }
       }
 

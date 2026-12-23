@@ -14,6 +14,7 @@ import type {
   CategoryView,
   UpsertBudgetInput,
 } from "../../lib/tauri-api";
+import { formatRupiah } from "../../lib/utils";
 import { pushToast } from "../../lib/toast";
 
 export interface BudgetDialogProps {
@@ -22,13 +23,15 @@ export interface BudgetDialogProps {
   categories: CategoryView[];
   existingBudgets: BudgetProgressItem[];
   initialCategoryId?: string | null;
+  legacyBudget?: BudgetProgressItem | null;
+  onSwitchToNewCategory?: () => void;
   onSave: (input: UpsertBudgetInput) => Promise<unknown>;
   onInitiateDelete?: (budget: BudgetProgressItem) => void;
   isSaving?: boolean;
 }
 
 interface BudgetFormValues {
-  categorySelection: string; // "__ALL__" or category_id
+  categorySelection: string; // category_id
   amountLimit: number | null;
   alertThresholdPct: string;
 }
@@ -39,6 +42,8 @@ export const BudgetDialog: React.FC<BudgetDialogProps> = ({
   categories,
   existingBudgets,
   initialCategoryId,
+  legacyBudget = null,
+  onSwitchToNewCategory,
   onSave,
   onInitiateDelete,
   isSaving = false,
@@ -51,17 +56,28 @@ export const BudgetDialog: React.FC<BudgetDialogProps> = ({
     [categories]
   );
 
-  const defaultSelection =
-    initialCategoryId === undefined
-      ? "__ALL__"
-      : initialCategoryId === null
-        ? "__ALL__"
-        : initialCategoryId;
+  const resolveDefaultCategoryId = React.useCallback(
+    (requested?: string | null): string => {
+      if (requested && expenseCategories.some((c) => c.id === requested)) {
+        return requested;
+      }
+      const budgetedIds = new Set(
+        existingBudgets
+          .filter((b) => b.category_id !== null && b.period === "MONTHLY")
+          .map((b) => b.category_id)
+      );
+      const firstUnbudgeted = expenseCategories.find(
+        (c) => !budgetedIds.has(c.id)
+      );
+      return firstUnbudgeted?.id ?? expenseCategories[0]?.id ?? "";
+    },
+    [expenseCategories, existingBudgets]
+  );
 
   const { control, register, getValues, watch, setValue, reset } =
     useForm<BudgetFormValues>({
       defaultValues: {
-        categorySelection: defaultSelection,
+        categorySelection: resolveDefaultCategoryId(initialCategoryId),
         amountLimit: null,
         alertThresholdPct: "80",
       },
@@ -71,50 +87,67 @@ export const BudgetDialog: React.FC<BudgetDialogProps> = ({
 
   // Detect if budget for selected category + MONTHLY already exists -> automatically switch to edit mode
   const matchedExistingBudget = React.useMemo(() => {
-    const targetCatId =
-      selectedCategoryKey === "__ALL__" ? null : selectedCategoryKey;
+    if (!selectedCategoryKey) return null;
     return (
       existingBudgets.find(
-        (b) => (b.category_id ?? null) === targetCatId && b.period === "MONTHLY"
+        (b) => b.category_id === selectedCategoryKey && b.period === "MONTHLY"
       ) ?? null
     );
   }, [existingBudgets, selectedCategoryKey]);
 
+  const prevSelectedRef = React.useRef<string>("");
+
   React.useEffect(() => {
-    if (!isOpen) {
+    if (!isOpen || legacyBudget) {
       return;
     }
-    const sel =
-      initialCategoryId === undefined || initialCategoryId === null
-        ? "__ALL__"
-        : initialCategoryId;
-    const targetCatId = sel === "__ALL__" ? null : sel;
-    const found = existingBudgets.find(
-      (b) => (b.category_id ?? null) === targetCatId && b.period === "MONTHLY"
-    );
+    const sel = resolveDefaultCategoryId(initialCategoryId);
+    const found = sel
+      ? existingBudgets.find(
+          (b) => b.category_id === sel && b.period === "MONTHLY"
+        )
+      : undefined;
+    prevSelectedRef.current = sel;
     reset({
       categorySelection: sel,
       amountLimit: found ? found.amount_limit : null,
       alertThresholdPct: found ? String(found.alert_threshold_pct) : "80",
     });
-  }, [isOpen, initialCategoryId, existingBudgets, reset]);
+  }, [isOpen, legacyBudget, initialCategoryId, existingBudgets, resolveDefaultCategoryId, reset]);
 
   React.useEffect(() => {
-    if (!isOpen) {
+    if (!isOpen || legacyBudget) {
       return;
     }
+    if (prevSelectedRef.current === selectedCategoryKey) {
+      return;
+    }
+    prevSelectedRef.current = selectedCategoryKey;
     if (matchedExistingBudget) {
       setValue("amountLimit", matchedExistingBudget.amount_limit);
       setValue(
         "alertThresholdPct",
         String(matchedExistingBudget.alert_threshold_pct)
       );
+    } else {
+      setValue("amountLimit", null);
+      setValue("alertThresholdPct", "80");
     }
-  }, [matchedExistingBudget, isOpen, setValue]);
+  }, [matchedExistingBudget, selectedCategoryKey, legacyBudget, isOpen, setValue]);
 
   const handleDirectSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (legacyBudget) {
+      return;
+    }
     const values = getValues();
+    if (!values.categorySelection) {
+      pushToast("Kategori pengeluaran belum dipilih", {
+        description: "Tambahkan kategori pengeluaran terlebih dahulu.",
+        variant: "error",
+      });
+      return;
+    }
     if (values.amountLimit === null || values.amountLimit <= 0) {
       pushToast("Batas anggaran wajib diisi", {
         description: "Masukkan nominal batas anggaran lebih dari Rp 0.",
@@ -133,8 +166,7 @@ export const BudgetDialog: React.FC<BudgetDialogProps> = ({
       return;
     }
 
-    const categoryId =
-      values.categorySelection === "__ALL__" ? null : values.categorySelection;
+    const categoryId = values.categorySelection;
 
     try {
       await onSave({
@@ -171,6 +203,87 @@ export const BudgetDialog: React.FC<BudgetDialogProps> = ({
       shouldScaleBackground={false}
     >
       <DrawerContent className="p-0 data-[vaul-drawer-direction=bottom]:max-h-[90dvh] data-[vaul-drawer-direction=bottom]:w-full data-[vaul-drawer-direction=bottom]:sm:mx-auto sm:max-w-lg">
+        {legacyBudget ? (
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <div className="flex shrink-0 items-center justify-between border-b border-border/70 px-5 py-3.5">
+              <div>
+                <DrawerTitle
+                  id="budget-dialog-title"
+                  className="text-sm font-bold text-foreground"
+                >
+                  Anggaran Total Lama
+                </DrawerTitle>
+                <DrawerDescription className="text-xs text-muted-foreground">
+                  Batas manual total tidak lagi digunakan
+                </DrawerDescription>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Tutup"
+                className="nav-touch-item inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-black/[0.04] dark:bg-white/[0.06] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-auto min-h-0 space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
+              <div className="rounded-2xl border border-border bg-muted p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">Batas manual lama</span>
+                  <span className="font-mono font-bold text-foreground">
+                    {formatRupiah(legacyBudget.amount_limit)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">Terpakai bulan ini</span>
+                  <span className="font-mono font-semibold text-foreground">
+                    {formatRupiah(legacyBudget.spent)} ({legacyBudget.pct}%)
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Total Pengeluaran sekarang dihitung otomatis dari penjumlahan
+                semua anggaran kategori. Tambahkan anggaran per kategori untuk
+                mengganti batas manual lama ini, atau hapus saja.
+              </p>
+
+              {onInitiateDelete && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onInitiateDelete(legacyBudget);
+                  }}
+                  className="nav-touch-item flex w-full items-center justify-center gap-1.5 rounded-full border border-rose-500/25 bg-rose-500/10 py-2.5 text-xs font-medium text-rose-600 hover:bg-rose-500/15 active:scale-[0.99] dark:text-rose-400 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary transition-colors"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Hapus Anggaran Manual Lama</span>
+                </button>
+              )}
+            </div>
+
+            <div className="mt-auto flex shrink-0 items-center justify-end gap-2 border-t border-border/70 px-5 py-3">
+              <button
+                type="button"
+                onClick={onClose}
+                className="nav-touch-item rounded-full border border-border bg-black/[0.04] dark:bg-white/[0.06] px-4 py-2 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
+              >
+                Tutup
+              </button>
+              {onSwitchToNewCategory && (
+                <button
+                  type="button"
+                  onClick={onSwitchToNewCategory}
+                  className="nav-touch-item rounded-full bg-cta-surface px-5 py-2 text-xs font-semibold text-cta-foreground hover:opacity-90 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
+                >
+                  Tambah Anggaran Kategori
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
         <form onSubmit={handleDirectSubmit} className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {/* Header */}
           <div className="flex shrink-0 items-center justify-between border-b border-border/70 px-5 py-3.5">
@@ -185,8 +298,8 @@ export const BudgetDialog: React.FC<BudgetDialogProps> = ({
               </DrawerTitle>
               <DrawerDescription className="text-xs text-muted-foreground">
                 {matchedExistingBudget
-                  ? "Perbarui batas belanja bulanan Anda"
-                  : "Tentukan batas pengeluaran bulanan Anda"}
+                  ? "Perbarui batas belanja kategori ini"
+                  : "Tentukan batas pengeluaran per kategori"}
               </DrawerDescription>
             </div>
             <button
@@ -206,22 +319,30 @@ export const BudgetDialog: React.FC<BudgetDialogProps> = ({
                 htmlFor="budget-category-select"
                 className="text-xs font-medium text-foreground"
               >
-                Berlaku untuk
+                Kategori Pengeluaran
               </label>
-              <select
-                id="budget-category-select"
-                {...register("categorySelection")}
-                className="flex h-10 w-full rounded-xl border border-border bg-black/[0.03] dark:bg-white/[0.06] px-3.5 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
-              >
-                <option value="__ALL__">
-                  Total Semua Pengeluaran
-                </option>
-                {expenseCategories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
+              {expenseCategories.length === 0 ? (
+                <p className="rounded-xl border border-border bg-muted px-3.5 py-2.5 text-xs text-muted-foreground">
+                  Belum ada kategori pengeluaran. Buat kategori terlebih dahulu
+                  di menu Kategori.
+                </p>
+              ) : (
+                <select
+                  id="budget-category-select"
+                  {...register("categorySelection")}
+                  className="flex h-10 w-full rounded-xl border border-border bg-black/[0.03] dark:bg-white/[0.06] px-3.5 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
+                >
+                  {expenseCategories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                Total Pengeluaran dihitung otomatis dari semua anggaran
+                kategori.
+              </p>
             </div>
 
             <div className="space-y-1.5">
@@ -299,7 +420,7 @@ export const BudgetDialog: React.FC<BudgetDialogProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isSaving}
+              disabled={isSaving || expenseCategories.length === 0}
               className="nav-touch-item rounded-full bg-cta-surface px-5 py-2 text-xs font-semibold text-cta-foreground hover:opacity-90 active:scale-[0.98] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
             >
               {isSaving
@@ -310,6 +431,7 @@ export const BudgetDialog: React.FC<BudgetDialogProps> = ({
             </button>
           </div>
         </form>
+        )}
       </DrawerContent>
     </Drawer>
   );

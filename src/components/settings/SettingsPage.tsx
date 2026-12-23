@@ -21,6 +21,7 @@ import {
   useBookFinance,
   useBookSyncEvents,
 } from "../../hooks/useBookFinance";
+import { partitionAndSummarizeBudgets } from "../../lib/budget-utils";
 import { tauriApi } from "../../lib/tauri-api";
 import { formatDateShort } from "../../lib/date";
 import {
@@ -88,7 +89,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ bookId }) => {
     0
   );
   const categories = categoriesQuery.data ?? [];
-  const budgets = budgetProgressQuery.data ?? [];
+  const rawBudgets = budgetProgressQuery.data ?? [];
+  const { categoryBudgets, legacyTotalBudget } = partitionAndSummarizeBudgets(rawBudgets);
+  const budgets =
+    categoryBudgets.length > 0
+      ? categoryBudgets
+      : legacyTotalBudget
+        ? [legacyTotalBudget]
+        : [];
   const overBudgetCount = budgets.filter((b) => b.status === "OVER").length;
 
   const renameBookMutation = useMutation({

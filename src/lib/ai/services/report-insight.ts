@@ -127,23 +127,18 @@ export async function generateMonthlyReportInsight(options: {
     );
     if (amount_limit <= 0) continue;
 
-    const rawCatName = String(r.category_name ?? "Total Pengeluaran").trim();
+    const rawCatName = String(r.category_name ?? "").trim();
+    if (!rawCatName) continue;
     const isTotal =
       rawCatName.toLowerCase().includes("total") ||
       rawCatName.toLowerCase().includes("semua");
+    if (isTotal) continue;
 
-    let category_id: string | null = null;
-    let category_name = "Total Pengeluaran";
+    const match = matchCategoryByName(categories, "EXPENSE", rawCatName);
+    if (!match.matched) continue;
 
-    if (!isTotal) {
-      const match = matchCategoryByName(categories, "EXPENSE", rawCatName);
-      if (match.matched) {
-        category_id = match.matched.id;
-        category_name = match.matched.name;
-      } else {
-        continue;
-      }
-    }
+    const category_id = match.matched.id;
+    const category_name = match.matched.name;
 
     budgetRecommendations.push({
       id: `insight-budget-${Date.now()}-${i}`,

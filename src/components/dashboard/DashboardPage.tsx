@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useBookFinance } from "../../hooks/useBookFinance";
 import { useSmoothReady } from "../../hooks/useSmoothReady";
+import { partitionAndSummarizeBudgets } from "../../lib/budget-utils";
 import {
   currentYearMonth,
   formatAccountTypeLabel,
@@ -87,24 +88,37 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ bookId }) => {
     );
   }, [cashFlowSummary, currentMonth]);
 
-  // Top 3 budgets sorted by highest percentage usage
-  const top3Budgets = React.useMemo(() => {
-    return [...allBudgets].sort((a, b) => b.pct - a.pct).slice(0, 3);
-  }, [allBudgets]);
-
-  // Hero Segmented Meter prioritizes "Total Pengeluaran" (category_id === null), falling back to highest pct
-  const heroBudget = React.useMemo(() => {
-    const totalBudget = allBudgets.find((b) => b.category_id === null);
-    return totalBudget ?? top3Budgets[0] ?? null;
-  }, [allBudgets, top3Budgets]);
-
-  const overBudgetCount = React.useMemo(
-    () => allBudgets.filter((b) => b.status === "OVER").length,
+  const { categoryBudgets, effectiveTotalBudget } = React.useMemo(
+    () => partitionAndSummarizeBudgets(allBudgets),
     [allBudgets]
   );
+
+  // Active budget items for cards and alerts (category budgets, falling back to legacy row only if none)
+  const trackedBudgets = React.useMemo(
+    () =>
+      categoryBudgets.length > 0
+        ? categoryBudgets
+        : effectiveTotalBudget
+          ? [effectiveTotalBudget]
+          : [],
+    [categoryBudgets, effectiveTotalBudget]
+  );
+
+  // Top 3 category budgets sorted by highest percentage usage
+  const top3Budgets = React.useMemo(() => {
+    return [...trackedBudgets].sort((a, b) => b.pct - a.pct).slice(0, 3);
+  }, [trackedBudgets]);
+
+  // Hero Segmented Meter shows auto-calculated "Total Pengeluaran" (or legacy row if no category budgets exist)
+  const heroBudget = effectiveTotalBudget;
+
+  const overBudgetCount = React.useMemo(
+    () => trackedBudgets.filter((b) => b.status === "OVER").length,
+    [trackedBudgets]
+  );
   const warningBudgetCount = React.useMemo(
-    () => allBudgets.filter((b) => b.status === "WARNING").length,
-    [allBudgets]
+    () => trackedBudgets.filter((b) => b.status === "WARNING").length,
+    [trackedBudgets]
   );
 
   const netRatioPct = React.useMemo(() => {

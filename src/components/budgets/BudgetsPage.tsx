@@ -10,6 +10,7 @@ import * as React from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { useBookFinance, useBookSyncEvents } from "../../hooks/useBookFinance";
 import { useSmoothReady } from "../../hooks/useSmoothReady";
+import { partitionAndSummarizeBudgets } from "../../lib/budget-utils";
 import type { BudgetProgressItem } from "../../lib/tauri-api";
 import { pushToast } from "../../lib/toast";
 import {
@@ -68,23 +69,39 @@ export const BudgetsPage: React.FC<BudgetsPageProps> = ({ bookId }) => {
   const budgets = budgetProgressQuery.data ?? [];
   const categories = categoriesQuery.data ?? [];
 
+  const {
+    categoryBudgets,
+    effectiveTotalBudget,
+    legacyTotalBudget,
+  } = React.useMemo(() => partitionAndSummarizeBudgets(budgets), [budgets]);
+
   const isBudgetDrawerOpen =
     activeDrawerId !== null && activeDrawerId.startsWith("budget:");
 
-  const initialCategoryId = React.useMemo(() => {
+  const drawerTarget = React.useMemo(() => {
     if (!activeDrawerId || !activeDrawerId.startsWith("budget:")) {
-      return undefined;
+      return {
+        categoryId: undefined as string | null | undefined,
+        legacyBudget: null as BudgetProgressItem | null,
+      };
     }
     const suffix = activeDrawerId.slice("budget:".length);
     if (suffix === "new" || suffix === "__ALL__") {
-      return null;
+      return { categoryId: null, legacyBudget: null };
     }
-    const existingById = budgets.find((b) => b.id === suffix);
+    if (
+      categoryBudgets.length === 0 &&
+      legacyTotalBudget &&
+      legacyTotalBudget.id === suffix
+    ) {
+      return { categoryId: null, legacyBudget: legacyTotalBudget };
+    }
+    const existingById = categoryBudgets.find((b) => b.id === suffix);
     if (existingById) {
-      return existingById.category_id;
+      return { categoryId: existingById.category_id, legacyBudget: null };
     }
-    return suffix;
-  }, [activeDrawerId, budgets]);
+    return { categoryId: suffix, legacyBudget: null };
+  }, [activeDrawerId, categoryBudgets, legacyTotalBudget]);
 
   const handleConfirmDeleteBudget = async () => {
     if (!budgetPendingDelete) return;
@@ -150,7 +167,7 @@ export const BudgetsPage: React.FC<BudgetsPageProps> = ({ bookId }) => {
             Anggaran Bulanan
           </h1>
           <p className="text-xs text-muted-foreground">
-            Kelola batas pengeluaran kategori dan target total bulanan
+            Kelola batas pengeluaran per kategori. Total dihitung otomatis.
           </p>
         </div>
 
@@ -209,15 +226,15 @@ export const BudgetsPage: React.FC<BudgetsPageProps> = ({ bookId }) => {
       {/* 2. Budget Glass Cards List */}
       {budgetProgressQuery.isPending ? (
         <div className="min-h-[200px]" aria-busy="true" />
-      ) : budgets.length === 0 ? (
+      ) : !effectiveTotalBudget && categoryBudgets.length === 0 ? (
         <div className="animate-page-in glass-card flex flex-col items-center justify-center p-8 text-center">
           <EmptyStateIllustration variant="active-budget-period" />
           <p className="mt-2 text-sm font-semibold text-foreground">
             Belum ada anggaran aktif untuk periode ini
           </p>
           <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-            Tambahkan batas pengeluaran per kategori atau total pengeluaran
-            bulanan untuk mulai memantau progres.
+            Tambahkan batas pengeluaran per kategori untuk mulai memantau
+            progres. Total anggaran akan dihitung otomatis.
           </p>
           <button
             type="button"
@@ -229,44 +246,61 @@ export const BudgetsPage: React.FC<BudgetsPageProps> = ({ bookId }) => {
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {budgets.map((item) => {
-            const isOver = item.remaining < 0;
+        <div className="space-y-4">
+          {/* Auto-calculated Total Pengeluaran Summary Card (or legacy manual fallback if no category budgets exist) */}
+          {effectiveTotalBudget && (() => {
+            const isOver = effectiveTotalBudget.remaining < 0;
+            const isAuto = effectiveTotalBudget.isAutoCalculated;
             return (
               <div
-                key={item.id}
-                data-testid={`budget-row-${item.id}`}
-                role="button"
-                tabIndex={0}
-                onClick={() => setActiveDrawerId(`budget:${item.id}`)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setActiveDrawerId(`budget:${item.id}`);
-                  }
-                }}
-                className="glass-card group nav-touch-item flex cursor-pointer flex-col justify-between gap-3.5 p-4 sm:p-5 transition-colors hover:bg-white/[0.13] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                key={effectiveTotalBudget.id}
+                data-testid={
+                  isAuto
+                    ? "auto-total-budget-card"
+                    : `budget-row-${effectiveTotalBudget.id}`
+                }
+                role={isAuto ? undefined : "button"}
+                tabIndex={isAuto ? undefined : 0}
+                onClick={
+                  isAuto
+                    ? undefined
+                    : () => setActiveDrawerId(`budget:${effectiveTotalBudget.id}`)
+                }
+                onKeyDown={
+                  isAuto
+                    ? undefined
+                    : (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setActiveDrawerId(
+                            `budget:${effectiveTotalBudget.id}`
+                          );
+                        }
+                      }
+                }
+                className={`glass-card flex flex-col justify-between gap-3.5 p-4 sm:p-5 ${
+                  isAuto
+                    ? ""
+                    : "group nav-touch-item cursor-pointer transition-colors hover:bg-white/[0.13] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                }`}
               >
-                {/* Top: Category Name + Realization & Remaining + Chevron */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="truncate text-sm font-bold text-foreground sm:text-base">
-                        {item.category_id === null
-                          ? "Total Pengeluaran"
-                          : item.category_name}
+                        Total Pengeluaran
                       </span>
-                      {item.category_id === null && (
-                        <span className="shrink-0 rounded-full border border-border bg-muted px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
-                          Total Semua Pengeluaran
-                        </span>
-                      )}
+                      <span className="shrink-0 rounded-full border border-border bg-muted px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+                        {isAuto
+                          ? `Otomatis · ${effectiveTotalBudget.categoryCount} kategori`
+                          : "Manual Lama"}
+                      </span>
                     </div>
                     <p className="font-mono text-xs tabular-nums text-muted-foreground">
                       <span className="font-semibold text-foreground">
-                        {formatRupiah(item.spent)}
+                        {formatRupiah(effectiveTotalBudget.spent)}
                       </span>{" "}
-                      / {formatRupiah(item.amount_limit)}
+                      / {formatRupiah(effectiveTotalBudget.amount_limit)}
                     </p>
                   </div>
 
@@ -284,30 +318,109 @@ export const BudgetsPage: React.FC<BudgetsPageProps> = ({ bookId }) => {
                             className="h-3 w-3 shrink-0"
                             aria-hidden="true"
                           />
-                          <span>−{formatRupiah(Math.abs(item.remaining))}</span>
+                          <span>
+                            −{formatRupiah(Math.abs(effectiveTotalBudget.remaining))}
+                          </span>
                         </>
                       ) : (
-                        <>
-                          <span>Sisa {formatRupiah(item.remaining)}</span>
-                        </>
+                        <span>
+                          Sisa {formatRupiah(effectiveTotalBudget.remaining)}
+                        </span>
                       )}
                     </div>
-                    <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+                    {!isAuto && (
+                      <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+                    )}
                   </div>
                 </div>
 
-                {/* Bottom: Segmented 24-Bar Progress Meter */}
                 <div className="w-full">
                   <BudgetProgressBar
-                    pct={item.pct}
-                    status={item.status}
-                    alertThresholdPct={item.alert_threshold_pct}
+                    pct={effectiveTotalBudget.pct}
+                    status={effectiveTotalBudget.status}
+                    alertThresholdPct={effectiveTotalBudget.alert_threshold_pct}
                     variant="segmented"
                   />
                 </div>
               </div>
             );
-          })}
+          })()}
+
+          {categoryBudgets.length > 0 && (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {categoryBudgets.map((item) => {
+                const isOver = item.remaining < 0;
+                return (
+                  <div
+                    key={item.id}
+                    data-testid={`budget-row-${item.id}`}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setActiveDrawerId(`budget:${item.id}`)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setActiveDrawerId(`budget:${item.id}`);
+                      }
+                    }}
+                    className="glass-card group nav-touch-item flex cursor-pointer flex-col justify-between gap-3.5 p-4 sm:p-5 transition-colors hover:bg-white/[0.13] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    {/* Top: Category Name + Realization & Remaining + Chevron */}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="truncate text-sm font-bold text-foreground sm:text-base">
+                            {item.category_name}
+                          </span>
+                        </div>
+                        <p className="font-mono text-xs tabular-nums text-muted-foreground">
+                          <span className="font-semibold text-foreground">
+                            {formatRupiah(item.spent)}
+                          </span>{" "}
+                          / {formatRupiah(item.amount_limit)}
+                        </p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2 text-right">
+                        <div
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums ${
+                            isOver
+                              ? "border-rose-500/30 bg-rose-500/10 text-rose-500 dark:text-rose-400"
+                              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                          }`}
+                        >
+                          {isOver ? (
+                            <>
+                              <TriangleAlert
+                                className="h-3 w-3 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                −{formatRupiah(Math.abs(item.remaining))}
+                              </span>
+                            </>
+                          ) : (
+                            <span>Sisa {formatRupiah(item.remaining)}</span>
+                          )}
+                        </div>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+                      </div>
+                    </div>
+
+                    {/* Bottom: Segmented 24-Bar Progress Meter */}
+                    <div className="w-full">
+                      <BudgetProgressBar
+                        pct={item.pct}
+                        status={item.status}
+                        alertThresholdPct={item.alert_threshold_pct}
+                        variant="segmented"
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -316,8 +429,10 @@ export const BudgetsPage: React.FC<BudgetsPageProps> = ({ bookId }) => {
         isOpen={isBudgetDrawerOpen}
         onClose={() => setActiveDrawerId(null)}
         categories={categories}
-        existingBudgets={budgets}
-        initialCategoryId={initialCategoryId}
+        existingBudgets={categoryBudgets}
+        initialCategoryId={drawerTarget.categoryId}
+        legacyBudget={drawerTarget.legacyBudget}
+        onSwitchToNewCategory={() => setActiveDrawerId("budget:new")}
         onSave={(input) => upsertBudgetMutation.mutateAsync(input)}
         onInitiateDelete={(b) => setBudgetPendingDelete(b)}
         isSaving={upsertBudgetMutation.isPending}

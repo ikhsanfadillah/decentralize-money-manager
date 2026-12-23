@@ -322,12 +322,14 @@ export function getMonthlyReportInDb(
   const projectedMonthExpense = dailyBurnRate * daysInMonth;
 
   const budgetProgress = getBudgetProgressInDb(db, trimmedMonth);
-  const allBudget = budgetProgress.find((b) => b.category_id === null);
-  const totalBudgetLimit = allBudget
-    ? allBudget.amount_limit
-    : budgetProgress.length > 0
-      ? budgetProgress.reduce((acc, b) => acc + b.amount_limit, 0)
-      : null;
+  const categoryBudgets = budgetProgress.filter((b) => b.category_id !== null);
+  const legacyAllBudget = budgetProgress.find((b) => b.category_id === null);
+  const totalBudgetLimit =
+    categoryBudgets.length > 0
+      ? categoryBudgets.reduce((acc, b) => acc + b.amount_limit, 0)
+      : legacyAllBudget
+        ? legacyAllBudget.amount_limit
+        : null;
 
   const totalExpAll = operationalExpense + capitalWithdrawal;
   const totalIncAll = operationalIncome + capitalInjection;

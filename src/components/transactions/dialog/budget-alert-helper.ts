@@ -1,3 +1,4 @@
+import { partitionAndSummarizeBudgets } from "../../../lib/budget-utils";
 import { tauriApi } from "../../../lib/tauri-api";
 import { pushToast } from "../../../lib/toast";
 import { formatRupiah } from "../../../lib/utils";
@@ -10,10 +11,15 @@ export async function checkBudgetThresholdAfterExpense(
   const month = txDate.slice(0, 7);
   try {
     const progressList = await tauriApi.getBudgetProgress(bookId, month);
-    for (const b of progressList) {
-      const isRelevant =
-        b.category_id === null || b.category_id === categoryId;
-      if (isRelevant && (b.status === "OVER" || b.status === "WARNING")) {
+    const { categoryBudgets, effectiveTotalBudget } =
+      partitionAndSummarizeBudgets(progressList);
+    const targets = [
+      ...(effectiveTotalBudget ? [effectiveTotalBudget] : []),
+      ...categoryBudgets.filter((b) => b.category_id === categoryId),
+    ];
+
+    for (const b of targets) {
+      if (b.status === "OVER" || b.status === "WARNING") {
         pushToast(
           b.status === "OVER"
             ? `Anggaran "${b.category_name}" Melebihi Batas (${b.pct}%)`

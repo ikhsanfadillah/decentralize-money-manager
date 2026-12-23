@@ -69,10 +69,10 @@ Analisis data laporan bulanan yang diberikan dan kembalikan HANYA objek JSON mur
   ],
   "budgetRecommendations": [
     {
-      "category_name": "Nama kategori pengeluaran dari data atau 'Total Pengeluaran'",
+      "category_name": "Nama kategori pengeluaran dari data (jangan gunakan 'Total Pengeluaran', karena total dihitung otomatis)",
       "amount_limit": 1500000,
       "alert_threshold_pct": 80,
-      "reason": "Alasan singkat mengapa batas anggaran ini disarankan"
+      "reason": "Alasan singkat mengapa batas anggaran kategori ini disarankan"
     }
   ]
 }
